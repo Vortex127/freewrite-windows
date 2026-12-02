@@ -1,0 +1,87 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob: file:; img-src blob: file: data:; font-src 'self'">
+  <title>freewrite</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- History sidebar -->
+  <aside id="sidebar" class="sidebar hidden" aria-label="History">
+    <div class="sidebar-header">
+      <span class="sidebar-title">History</span>
+      <button id="dataFolderLink" class="data-folder-link" title="Open data folder">Documents\Freewrite</button>
+    </div>
+    <ul id="entryList" class="entry-list"></ul>
+  </aside>
+
+  <!-- Main editor / video area -->
+  <main id="mainArea">
+    <textarea
+      id="editor"
+      spellcheck="false"
+      placeholder="Begin writing"
+      aria-label="freewrite editor"></textarea>
+
+    <video id="videoPlayer" class="hidden" controls autoplay muted></video>
+
+    <!-- immersive video recording overlay -->
+    <div id="recorderOverlay" class="recorder-overlay hidden">
+      <video id="cameraPreview" autoplay muted playsinline></video>
+      <div class="recorder-nav">
+        <button id="recorderClose" class="nav-btn">Close</button>
+        <span id="recorderStatus" class="recorder-status">Camera ready</span>
+        <button id="recorderToggle" class="nav-btn recorder-toggle">Start Recording</button>
+        <span id="recorderTimer" class="recorder-timer">0:00</span>
+      </div>
+    </div>
+  </main>
+
+  <!-- Bottom nav bar -->
+  <nav id="bottomNav">
+    <div class="nav-left">
+      <button id="fontSizeBtn" class="nav-btn" title="Font size">16px</button>
+      <span class="dot">•</span>
+      <button class="nav-btn font-btn" data-font="Lato">Lato</button>
+      <button class="nav-btn font-btn" data-font="Arial">Arial</button>
+      <button class="nav-btn font-btn" data-font="System">System</button>
+      <button class="nav-btn font-btn" data-font="Serif">Serif</button>
+      <button id="randomFontBtn" class="nav-btn font-btn" data-font="random">Random</button>
+    </div>
+    <div class="nav-right">
+      <button id="timerBtn" class="nav-btn timer-btn" title="Click: start/stop • Double-click: reset • Scroll: adjust">15:00</button>
+      <span class="dot">•</span>
+      <button id="videoBtn" class="nav-btn" title="Record video entry">🎥</button>
+      <span class="dot video-dot">•</span>
+      <button id="chatBtn" class="nav-btn" title="Chat with AI about this entry">Chat</button>
+      <span class="dot chat-dot">•</span>
+      <button id="copyTranscriptBtn" class="nav-btn hidden" title="Copy transcript">Copy Transcript</button>
+      <span class="dot transcript-dot">•</span>
+      <button id="backspaceBtn" class="nav-btn" title="Toggle backspace lock">⌫</button>
+      <span class="dot">•</span>
+      <button id="fullscreenBtn" class="nav-btn" title="Fullscreen">⛶</button>
+      <span class="dot">•</span>
+      <button id="newEntryBtn" class="nav-btn" title="New entry">✎</button>
+      <span class="dot">•</span>
+      <button id="themeBtn" class="nav-btn" title="Toggle theme">🌙</button>
+      <span class="dot">•</span>
+      <button id="historyBtn" class="nav-btn" title="History">🕐</button>
+    </div>
+  </nav>
+
+  <!-- Chat menu popup -->
+  <div id="chatMenu" class="chat-menu hidden">
+    <button id="chatGPTBtn" class="chat-option">ChatGPT</button>
+    <div class="chat-divider"></div>
+    <button id="claudeBtn" class="chat-option">Claude</button>
+    <div class="chat-divider"></div>
+    <button id="copyPromptBtn" class="chat-option hidden">Copy Prompt</button>
+  </div>
+
+  <!-- permission popover (video preflight) -->
+  <div id="videoPermissionPopover" class="perm-popover hidden"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

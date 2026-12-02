@@ -1,0 +1,31 @@
+{
+  "name": "freewrite",
+  "productName": "freewrite",
+  "version": "1.0.0",
+  "description": "a simple, open-source windows app to freewrite (port of farzaa/freewrite)",
+  "main": "main.js",
+  "author": "freewrite (mac) — windows port",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "io.freewrite.windows",
+    "productName": "freewrite",
+    "files": [
+      "main.js",
+      "preload.js",
+      "transcription/**",
+      "renderer/**",
+      "assets/icon.png"
+    ],
+    "win": {
+      "icon": "assets/icon.ico"
+    }
+  }
+}

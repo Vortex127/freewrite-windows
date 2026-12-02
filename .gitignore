@@ -1,0 +1,19 @@
+# dependencies — rebuilt with npm install
+node_modules/
+
+# build output
+dist/
+out/
+build/*.exe
+
+# logs
+*.log
+npm-debug.log*
+
+# os / editor
+.DS_Store
+Thumbs.db
+.desktop/
+
+# app-local artifacts
+*.tsbuildinfo
