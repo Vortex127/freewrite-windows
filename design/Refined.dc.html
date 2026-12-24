@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>freewrite, refined</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime&family=Special+Elite&family=Lato:wght@400;700&family=Lora&display=swap">
+<style>
+body{margin:0;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+h1,h2{text-wrap:balance;letter-spacing:-0.01em}p{text-wrap:pretty}
+a{color:#2f5f8f}a:hover{color:#1d3e5e}
+button{font:inherit;cursor:pointer;color:inherit;background:none;border:0;border-radius:10px;min-height:44px;padding:0 14px;transition:transform 140ms cubic-bezier(0.23,1,0.32,1)}
+button:active{transform:scale(0.97)}
+@media (hover:hover) and (pointer:fine){button:not(.halo):hover{background:rgba(128,128,128,0.10)}}
+button:focus-visible,input:focus-visible{outline:2px solid #767676;outline-offset:2px}
+textarea::placeholder,input::placeholder{color:var(--ph)}
+::selection{background:rgba(128,128,128,0.28)}
+.fade{transition:opacity 240ms cubic-bezier(0.23,1,0.32,1)}
+.pop{z-index:10;transform-origin:bottom right;transition:opacity 160ms cubic-bezier(0.23,1,0.32,1),transform 160ms cubic-bezier(0.23,1,0.32,1);@starting-style{opacity:0;transform:scale(0.96)}}
+@media (prefers-reduced-motion: reduce){button{transition:none}.pop{transition:opacity 160ms ease;transform:none}}
+.note{transition:transform 140ms cubic-bezier(0.23,1,0.32,1),box-shadow 140ms ease,background-color 140ms ease}
+.note:focus-visible{outline:2px solid #767676;outline-offset:2px}
+.note .tool{opacity:0;transition:opacity 140ms ease}
+.note:hover .tool,.note:focus-within .tool{opacity:1}
+@media (hover:none){.note .tool{opacity:1}}
+@media (prefers-reduced-motion: reduce){.note,.note .tool{transition:none}}
+.tag .x{display:inline-block;width:12px;opacity:0;transition:opacity 140ms ease}
+.tag:hover .x,.tag:focus-visible .x{opacity:1}
+@media (hover:none){.tag .x{opacity:1}}
+button.tag:hover{background:none !important}
+.row .del{opacity:0;transition:opacity 140ms ease}
+.row:hover .del,.row:focus-within .del{opacity:1}
+@media (hover:none){.row .del{opacity:1}}
+.pane{transition:transform 240ms cubic-bezier(0.32,0.72,0,1);@starting-style{transform:translateX(100%)}}
+@media (prefers-reduced-motion: reduce){.pane,.row .del{transition:none}}
+.spin{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.spin{animation:none}}
+.hint{transition:opacity 160ms ease;pointer-events:none}
+.halo:focus-visible .hint{opacity:1 !important}
+@media (hover:hover) and (pointer:fine){.halo:hover .hint{opacity:1 !important}}
+@media (prefers-reduced-motion: reduce){.hint{transition:none}}
+.grain{position:absolute;inset:0;z-index:-1;opacity:0.22;mix-blend-mode:multiply;pointer-events:none}
+.typer{field-sizing:content;text-shadow:0 0 0.6px currentColor}
+.platen{border-radius:6px;background:linear-gradient(#1c1c1c,#5a5a5a 30%,#333 55%,#141414)}
+.knob{width:22px;height:40px;border-radius:5px;background:repeating-linear-gradient(#777 0 2px,#2b2b2b 2px 5px);box-shadow:inset 0 0 6px rgba(0,0,0,0.6);transition:background-position .25s ease-out}
+@media (prefers-reduced-motion: reduce){.knob{transition:none}}
+.bail{background:linear-gradient(#e8e8e8,#8a8a8a);border-radius:2px}
+.wheel{width:30px;height:16px;border-radius:5px;background:linear-gradient(#555,#1c1c1c)}
+.ring{width:28px;height:28px;box-sizing:border-box;border-radius:50%;backdrop-filter:blur(8px);transition:transform 160ms cubic-bezier(0.23,1,0.32,1)}
+@media (hover:hover) and (pointer:fine){.halo:hover .ring{transform:scale(1.1)}}
+.halo[aria-expanded="true"] .ring{transform:scale(1.1)}
+@media (prefers-reduced-motion: reduce){.ring{transition:none}}
+</style>
+</helmet>
+<div onMouseMove="{{wake}}" onKeyDown="{{key}}" style="width: 940px; height: 720px; position: relative; overflow: hidden; background: {{bg}}; color: {{ink}}; --ph: {{soft}}; font-family: Lato, sans-serif; font-size: 14px">
+
+<sc-if value="{{isPage}}" hint-placeholder-val="{{true}}">
+<div style="position: absolute; top: 0; bottom: 0; left: 0; right: {{paneW}}; display: flex; flex-direction: column; align-items: center">
+<div class="fade" style="position: absolute; top: 20px; left: 24px; right: 24px; display: flex; justify-content: space-between; font-size: 13px; color: {{soft}}; opacity: {{chrome}}; pointer-events: none"><span>{{date}} <span role="status" style="margin-left: 12px">{{saved}}</span></span><span style="font-variant-numeric: tabular-nums">{{time}}</span></div><div style="height: 56px; flex-shrink: 0"></div>
+<sc-if value="{{canTag}}" hint-placeholder-val="{{true}}">
+<div class="fade" onFocus="{{wake}}" style="width: {{colW}}; margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: {{soft}}; opacity: {{chrome}}">
+<sc-for list="{{tags}}" as="t" hint-placeholder-count="0"><button class="tag" aria-label="Remove tag {{t.name}}" onClick="{{t.remove}}" style="min-height: 28px; padding: 0 2px; margin-right: 4px">#{{t.name}}<span class="x" aria-hidden="true">×</span></button></sc-for>
+<input class="tagline" aria-label="Tags. Type a word, then press space" value="{{draft}}" onChange="{{typeTag}}" onKeyDown="{{tagKey}}" onBlur="{{tagDone}}" placeholder="{{tagHint}}" spellcheck="false" style="flex-grow: 1; min-width: 80px; min-height: 28px; padding: 0; border: 0; outline: none; background: transparent; color: {{ink}}; caret-color: {{ink}}; font: inherit">
+</div>
+</sc-if>
+<sc-if value="{{plain}}" hint-placeholder-val="{{true}}"><textarea aria-label="Today's page" value="{{text}}" onChange="{{type}}" placeholder="What’s on your mind? Just start typing." spellcheck="false" style="width: {{colW}}; flex-grow: 1; margin: 20px 0 16px; padding: 0; border: 0; outline: none; resize: none; background: transparent; color: {{ink}}; caret-color: {{ink}}; font-family: {{font}}; font-size: {{size}}; line-height: 1.6"></textarea></sc-if>
+<sc-if value="{{typer}}" hint-placeholder-val="{{false}}">
+<div style="flex-grow: 1; min-height: 0; width: 100%; margin-top: 12px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; overflow: hidden">
+<div style="flex-shrink: 0; width: {{sheetW}}; max-width: calc(100% - 24px); box-sizing: border-box; padding: 64px 48px 48px; position: relative; isolation: isolate; border-radius: 1px 1px 0 0; background: linear-gradient(to top, rgba(40,30,10,0.18), rgba(40,30,10,0.04) 18px, rgba(0,0,0,0) 40px), linear-gradient(90deg, rgba(40,30,10,0.05), rgba(0,0,0,0) 6%, rgba(0,0,0,0) 94%, rgba(40,30,10,0.05)), {{paper}}; box-shadow: inset 0 1px 0 rgba(255,255,255,0.8), 0 1px 2px rgba(0,0,0,0.14), 0 8px 24px rgba(0,0,0,0.10)">
+<svg class="grain" aria-hidden="true" width="100%" height="100%"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" stitchTiles="stitch"></feTurbulence><feColorMatrix type="saturate" values="0"></feColorMatrix></filter><rect width="100%" height="100%" filter="url(#grain)"></rect></svg>
+<textarea class="typer" aria-label="Today's page" value="{{text}}" onChange="{{type}}" onKeyDown="{{clack}}" placeholder="Start typing…" spellcheck="false" style="display: block; width: 100%; padding: 0; border: 0; outline: none; resize: none; overflow: hidden; background: transparent; color: #2a2824; caret-color: #2a2824; --ph: #6b665c; font-family: {{font}}; font-size: {{size}}; line-height: 1.6"></textarea>
+</div>
+</div>
+<div aria-hidden="true" style="position: relative; flex-shrink: 0; width: {{rollerW}}; max-width: 100%; height: 34px">
+<div class="bail" style="position: absolute; left: 34px; right: 34px; top: -13px; height: 3px"></div>
+<div class="wheel" style="position: absolute; left: 18%; top: -20px"></div>
+<div class="wheel" style="position: absolute; right: 18%; top: -20px"></div>
+<div class="platen" style="position: absolute; left: 22px; right: 22px; top: 0; height: 34px"></div>
+<div class="knob" style="position: absolute; left: 0; top: -3px; background-position: 0 {{roll}}"></div>
+<div class="knob" style="position: absolute; right: 0; top: -3px; background-position: 0 {{roll}}"></div>
+</div>
+</sc-if>
+<div style="height: 88px; flex-shrink: 0"></div>
+</div>
+</sc-if>
+
+<sc-if value="{{isWrite}}" hint-placeholder-val="{{true}}">
+<div class="fade" onFocus="{{wake}}" style="position: absolute; left: 0; right: {{paneW}}; bottom: 0; height: 72px; padding: 0 80px 0 20px; display: grid; grid-auto-flow: column; justify-content: space-between; align-items: center; opacity: {{chrome}}">
+<div><button onClick="{{goPages}}" style="color: {{soft}}">Past pages</button><button onClick="{{toggleResearch}}" aria-expanded="{{research}}" style="color: {{soft}}">Research</button><button onClick="{{addNote}}" style="color: {{soft}}">Note</button></div>
+<sc-if value="{{wide}}" hint-placeholder-val="{{true}}"><div style="display: flex; border: 1px solid {{line}}; border-radius: 24px; padding: 2px">
+<button aria-label="Shorter session" onClick="{{shorter}}" style="width: 44px; padding: 0; border-radius: 22px; font-size: 18px; color: {{soft}}">−</button>
+<button onClick="{{start}}" style="border-radius: 22px; font-weight: 700; font-variant-numeric: tabular-nums">Write for {{mins}} minutes</button>
+<button aria-label="Longer session" onClick="{{longer}}" style="width: 44px; padding: 0; border-radius: 22px; font-size: 18px; color: {{soft}}">+</button>
+</div></sc-if>
+<div style="display: flex; justify-content: flex-end"><button onClick="{{toggleLook}}" style="color: {{soft}}">Look</button><button onClick="{{toggleMore}}" style="color: {{soft}}">More</button></div>
+</div>
+</sc-if>
+
+<sc-if value="{{isSession}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; left: 0; top: 0; height: 3px; width: {{progress}}; background: {{soft}}"></div>
+<div class="fade" onFocus="{{wake}}" style="position: absolute; left: 0; right: 0; bottom: 0; height: 72px; display: flex; align-items: center; justify-content: center; gap: 12px; color: {{soft}}; opacity: {{chrome}}">
+<span style="font-variant-numeric: tabular-nums">{{left}} left</span>
+<button onClick="{{toggleKeep}}">{{keepLabel}}</button>
+<button onClick="{{finish}}">Finish now</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isDone}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 88px; display: flex; align-items: center; justify-content: center; gap: 12px; border-top: 1px solid {{line}}; background: {{bg}}">
+<span role="status" style="font-size: 16px; margin-right: 12px; font-variant-numeric: tabular-nums">Time’s up. You wrote {{words}}</span>
+<button onClick="{{goWrite}}" style="border: 1px solid {{line}}; border-radius: 22px">Keep writing</button>
+<button onClick="{{goPages}}" style="border-radius: 22px; background: {{ink}}; color: {{bg}}">Done for today</button>
+</div>
+</sc-if>
+
+<sc-for list="{{notes}}" as="n" hint-placeholder-count="0">
+<div class="note" role="group" aria-label="Note. Drag it, or use the arrow keys" tabIndex="0" onPointerDown="{{n.down}}" onPointerMove="{{n.move}}" onPointerUp="{{n.up}}" onPointerCancel="{{n.up}}" onKeyDown="{{n.nudge}}" style="position: absolute; left: {{n.left}}; top: {{n.top}}; width: 156px; box-sizing: border-box; padding: 14px 14px 8px; border-radius: 14px; background: {{n.bg}}; box-shadow: {{n.shadow}}; transform: {{n.tilt}}; z-index: {{n.z}}; cursor: {{n.cursor}}; touch-action: none; user-select: {{n.select}}">
+<textarea aria-label="Note text" value="{{n.text}}" onChange="{{n.write}}" placeholder="Jot it down" spellcheck="false" style="display: block; width: 100%; height: 92px; box-sizing: border-box; padding: 0 16px 0 0; border: 0; outline: none; resize: none; background: transparent; color: {{ink}}; font: inherit; line-height: 1.5; cursor: {{n.cursor}}"></textarea>
+<button class="tool" aria-label="Remove note" onClick="{{n.remove}}" style="position: absolute; top: 4px; right: 4px; width: 28px; min-height: 28px; padding: 0; border-radius: 50%; font-size: 16px; color: {{soft}}">×</button>
+<div class="tool" style="display: flex; gap: 2px; margin-left: -4px">
+<sc-for list="{{n.colors}}" as="c" hint-placeholder-count="5"><button aria-label="{{c.name}} note" aria-pressed="{{c.on}}" onClick="{{c.pick}}" style="width: 24px; min-height: 24px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center"><span aria-hidden="true" style="width: 14px; height: 14px; border-radius: 50%; background: {{c.fill}}; border: {{c.ring}}"></span></button></sc-for>
+</div>
+</div>
+</sc-for>
+<sc-if value="{{noteGone}}" hint-placeholder-val="{{false}}">
+<div role="status" style="position: absolute; left: 20px; bottom: 76px; display: flex; align-items: center; gap: 8px; color: {{soft}}">Note removed. <button onClick="{{undoNote}}" style="text-decoration: underline">Undo</button></div>
+</sc-if>
+
+<sc-if value="{{research}}" hint-placeholder-val="{{false}}">
+<aside class="pane" aria-label="Research" style="position: absolute; top: 0; right: 0; bottom: 0; width: 400px; box-sizing: border-box; border-left: 1px solid {{line}}; background: {{card}}; display: flex; flex-direction: column">
+<div style="display: flex; gap: 6px; padding: 12px; border-bottom: 1px solid {{line}}">
+<input aria-label="Search or web address" placeholder="Search or type an address" style="flex-grow: 1; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 10px; border: 1px solid {{line}}; background: transparent; color: {{ink}}; font: inherit">
+<button onClick="{{toggleResearch}}" style="color: {{soft}}">Close</button>
+</div>
+<div style="flex-grow: 1; overflow: auto; padding: 20px 24px; font-family: Lora, serif; font-size: 15px; line-height: 1.7">
+<div style="font-family: Lato, sans-serif; font-size: 12px; color: {{soft}}">Sample page, shown as text only</div>
+<h2 style="font-size: 20px; margin: 8px 0 12px">Why walking helps you think</h2>
+<p style="margin: 0 0 12px">A walk gives the mind a small, steady task. With the body busy, loose ideas have room to connect.</p>
+<p style="margin: 0 0 12px">Many writers keep a short walk between drafting and editing, so the second look feels fresh.</p>
+<button onClick="{{quote}}" style="font-family: Lato, sans-serif; border: 1px solid {{line}}">Copy a line to my page</button>
+</div>
+</aside>
+</sc-if>
+
+<sc-if value="{{hasDot}}" hint-placeholder-val="{{true}}">
+<button class="halo fade" aria-label="Ask AI" aria-expanded="{{aiOpen}}" onClick="{{toggleAi}}" onFocus="{{wake}}" style="position: absolute; right: {{dotRight}}; bottom: 14px; width: 44px; height: 44px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; opacity: {{dotFade}}"><span class="ring" aria-hidden="true" style="border: 1px solid {{ringLine}}; background: {{glass}}; box-shadow: 0 2px 8px rgba(0,0,0,0.08)"></span><sc-if value="{{busy}}" hint-placeholder-val="{{false}}"><svg class="spin" aria-hidden="true" width="36" height="36" viewBox="0 0 36 36" style="position: absolute; left: 4px; top: 4px"><circle cx="18" cy="18" r="13.5" fill="none" stroke="{{ink}}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="22 63"></circle></svg></sc-if><sc-if value="{{ready}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36" style="position: absolute; left: 4px; top: 4px"><circle cx="18" cy="18" r="13.5" fill="none" stroke="{{ink}}" stroke-width="1.5"></circle></svg></sc-if><span class="hint" aria-hidden="true" style="position: absolute; right: 0; bottom: 48px; white-space: nowrap; padding: 6px 12px; border-radius: 14px; background: {{card}}; border: 1px solid {{line}}; font-size: 13px; color: {{ink}}; opacity: {{hint}}">{{hintText}}</span></button>
+</sc-if>
+<sc-if value="{{aiOpen}}" hint-placeholder-val="{{false}}">
+<div class="pop" style="position: absolute; right: {{dotRight}}; bottom: 68px; width: 300px; box-sizing: border-box; padding: 10px; border-radius: 16px; background: {{card}}; box-shadow: 0 10px 34px rgba(0,0,0,0.18)">
+<input aria-label="Find in your writing. Press Enter to search" value="{{find}}" onChange="{{typeFind}}" onKeyDown="{{findKey}}" placeholder="What did I say about pricing?" style="width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid {{line}}; background: transparent; color: {{ink}}; font: inherit">
+<sc-if value="{{ready}}" hint-placeholder-val="{{false}}">
+<div style="max-height: 220px; overflow: auto; overscroll-behavior: contain; margin-top: 4px"><sc-for list="{{found}}" as="r" hint-placeholder-count="2"><button onClick="{{r.open}}" style="width: 100%; text-align: left; padding: 8px 12px; display: flex; flex-direction: column"><span style="font-size: 12px; color: {{soft}}">{{r.where}}</span><span>{{r.text}}</span></button></sc-for><sc-if value="{{nothing}}" hint-placeholder-val="{{false}}"><p style="margin: 8px 12px; color: {{soft}}">Nothing found. Try another word.</p></sc-if></div>
+</sc-if>
+<div style="padding: 8px 12px 2px; font-size: 12px; color: {{soft}}">Press Enter to search your pages and notes. A real version sends text to an AI service.</div>
+</div>
+</sc-if>
+
+<sc-if value="{{showLook}}" hint-placeholder-val="{{false}}">
+<div class="pop" style="position: absolute; right: 20px; bottom: 76px; width: 300px; padding: 12px; border-radius: 14px; background: {{card}}; box-shadow: 0 10px 34px rgba(0,0,0,0.18); display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; gap: 6px"><sc-for list="{{fonts}}" as="f" hint-placeholder-count="3"><button onClick="{{f.pick}}" aria-pressed="{{f.on}}" style="flex-grow: 1; padding: 0 6px; border: {{f.ring}}; font-family: {{f.css}}">{{f.name}}</button></sc-for></div>
+<div style="display: flex; gap: 6px"><sc-for list="{{sizes}}" as="s" hint-placeholder-count="3"><button onClick="{{s.pick}}" aria-pressed="{{s.on}}" style="flex-grow: 1; border: {{s.ring}}">{{s.name}}</button></sc-for></div>
+<sc-if value="{{typer}}" hint-placeholder-val="{{false}}"><button aria-pressed="{{sound}}" onClick="{{toggleSound}}" style="border: 1px solid {{line}}">{{soundLabel}}</button></sc-if>
+<button onClick="{{toggleDark}}" style="border: 1px solid {{line}}">{{themeLabel}}</button>
+</div>
+</sc-if>
+
+<sc-if value="{{showMore}}" hint-placeholder-val="{{false}}">
+<div class="pop" style="position: absolute; right: 20px; bottom: 76px; width: 320px; padding: 6px; border-radius: 14px; background: {{card}}; box-shadow: 0 10px 34px rgba(0,0,0,0.18); display: flex; flex-direction: column">
+<sc-for list="{{menu}}" as="m" hint-placeholder-count="5"><button style="text-align: left; padding: 8px 12px; display: flex; flex-direction: column"><span>{{m.name}}</span><span style="font-size: 12px; color: {{soft}}">{{m.hint}}</span></button></sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{isPages}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; inset: 0; display: flex; justify-content: center; padding-top: 40px">
+<div style="width: 620px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: center"><h1 style="margin: 0; font-size: 24px; font-weight: 400">Past pages</h1><button onClick="{{goWrite}}" style="color: {{soft}}">Back to today</button></div>
+<input aria-label="Search past pages" value="{{query}}" onChange="{{search}}" placeholder="Search words, notes or #tags" style="min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid {{line}}; background: transparent; color: {{ink}}; font: inherit">
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{filters}}" as="f" hint-placeholder-count="3"><button aria-pressed="{{f.on}}" onClick="{{f.pick}}" style="min-height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid {{line}}; background: {{f.bg}}; color: {{f.fg}}; font-size: 13px">{{f.name}}</button></sc-for></div>
+<sc-for list="{{pages}}" as="p" hint-placeholder-count="4">
+<div class="row" style="display: flex; align-items: center; border-bottom: 1px solid {{line}}">
+<button onClick="{{p.open}}" style="flex-grow: 1; min-width: 0; text-align: left; padding: 12px 8px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: {{soft}}">{{p.when}}{{p.tagText}}</span><span style="font-size: 16px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{p.title}}</span></button>
+<button class="del" aria-label="Delete page from {{p.when}}" onClick="{{p.remove}}" style="color: {{soft}}">Delete</button>
+</div>
+</sc-for>
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><p style="color: {{soft}}">No pages match your search.</p></sc-if>
+<sc-if value="{{canUndo}}" hint-placeholder-val="{{false}}"><div role="status" style="display: flex; align-items: center; gap: 8px">Page deleted. <button onClick="{{undo}}" style="text-decoration: underline">Undo</button></div></sc-if>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":940,"height":720}}'>
+class Component extends DCLogic {
+state = { screen: 'write', panel: null, quiet: false, text: '', font: 'Clean', size: 'Medium', dark: false, mins: 10, secs: 600, keep: false, research: false, ai: false, aiSeen: false, sound: true, find: '', status: 'idle', query: '', gone: [], notes: [], tags: [], draft: '', tagFilter: null, drag: null, lastNote: null };
+componentDidMount() {
+  this.timer = setInterval(() => { this.setState({ now: Date.now() });
+    if (this.state.screen !== 'session') return;
+    const s = this.state.secs - 1;
+    this.setState(s <= 0 ? { screen: 'done', secs: 0, quiet: false } : { secs: s });
+  }, 1000);
+}
+componentWillUnmount() { clearInterval(this.timer); }
+click(key) {
+  const ac = this.ac || (this.ac = new (window.AudioContext || window.webkitAudioContext)());
+  ac.resume();
+  const t = ac.currentTime;
+  const burst = (freq, len, vol) => {
+    const buf = ac.createBuffer(1, Math.ceil(ac.sampleRate * len), ac.sampleRate), data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 6);
+    const src = ac.createBufferSource(), band = ac.createBiquadFilter(), gain = ac.createGain();
+    src.buffer = buf; band.type = 'bandpass'; band.frequency.value = freq; band.Q.value = 0.8; gain.gain.value = vol;
+    src.connect(band).connect(gain).connect(ac.destination); src.start(t);
+  };
+  if (key === ' ') return burst(500, 0.09, 0.7);
+  burst(2400 + Math.random() * 1200, 0.045, 0.6);
+  burst(180, 0.06, 0.8);
+  if (key === 'Enter') {
+    const bell = ac.createOscillator(), gain = ac.createGain();
+    bell.frequency.value = 2100; gain.gain.setValueAtTime(0.12, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
+    bell.connect(gain).connect(ac.destination); bell.start(t); bell.stop(t + 0.7);
+  }
+}
+renderVals() {
+  const s = this.state, d = s.dark;
+  const set = (o) => () => this.setState(o);
+  const go = (screen) => set({ screen, panel: null, quiet: false });
+  const line = d ? '#3a3a3a' : '#dcdcdc', ink = d ? '#e6e6e6' : '#333333';
+  const ring = (on) => on ? '2px solid ' + ink : '1px solid ' + line;
+  const fontMap = { Clean: 'Lato, sans-serif', Book: 'Lora, serif', Typewriter: "'Special Elite', 'Courier Prime', monospace" };
+  const sizeMap = { Small: '17px', Medium: '20px', Large: '24px' };
+  const measure = { Small: '540px', Medium: '600px', Large: '660px' }[s.size];
+  const n = s.text.trim() ? s.text.trim().split(/\s+/).length : 0;
+  const maxX = (s.research ? 540 : 940) - 156, maxY = 720 - 142, soft = d ? '#a0a0a0' : '#636363';
+  const clamp = (v, max) => Math.min(Math.max(v, 0), max);
+  const edit = (id, o) => this.setState((st) => ({ notes: st.notes.map((x) => x.id === id ? { ...x, ...o } : x) }));
+  const tints = [
+    ['Plain', '#ffffff', '#262626'], ['Yellow', '#fbefae', '#4a4320'], ['Pink', '#f9d9de', '#4a2c33'],
+    ['Green', '#d8edd0', '#2c402a'], ['Lilac', '#e6ddf6', '#383049']
+  ];
+  const notes = s.screen === 'pages' ? [] : s.notes.map((x) => {
+    const held = s.drag && s.drag.id === x.id && s.drag.moved;
+    const left = clamp(x.x, maxX), top = clamp(x.y, maxY);
+    const tint = (t) => d ? t[2] : t[1];
+    const drop = () => this.setState({ drag: null });
+    return {
+      text: x.text, left: left + 'px', top: top + 'px', z: held ? 5 : 2, cursor: held ? 'grabbing' : 'grab', select: held ? 'none' : 'auto',
+      bg: tint(tints[x.color || 0]), shadow: held ? '0 16px 32px rgba(0,0,0,0.18)' : '0 2px 10px rgba(0,0,0,0.10)', tilt: held ? 'scale(1.03)' : 'none',
+      write: (e) => edit(x.id, { text: e.target.value }),
+      // the whole note is the handle: a press becomes a drag only after 4px, so a click still types
+      down: (e) => { if (e.button !== 0 || e.target.closest('button')) return; this.setState({ drag: { id: x.id, sx: e.clientX, sy: e.clientY, x: left, y: top, moved: false } }); },
+      move: (e) => {
+        const g = this.state.drag;
+        if (!g || g.id !== x.id) return;
+        if (!e.buttons) return drop();
+        const dx = e.clientX - g.sx, dy = e.clientY - g.sy;
+        if (!g.moved) {
+          if (Math.hypot(dx, dy) < 4) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          if (e.target.blur) e.target.blur();
+          this.setState({ drag: { ...g, moved: true } });
+        }
+        edit(x.id, { x: g.x + dx, y: g.y + dy });
+      },
+      up: drop,
+      nudge: (e) => {
+        if (e.target !== e.currentTarget) return;
+        const step = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, -12], ArrowDown: [0, 12] }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        edit(x.id, { x: clamp(left + step[0], maxX), y: clamp(top + step[1], maxY) });
+      },
+      remove: set({ notes: s.notes.filter((y) => y.id !== x.id), lastNote: x }),
+      colors: tints.map((t, i) => ({ name: t[0], on: i === (x.color || 0), fill: tint(t), ring: i === (x.color || 0) ? '2px solid ' + ink : '1px solid ' + soft, pick: () => edit(x.id, { color: i }) }))
+    };
+  });
+  const all = [
+    { id: 1, when: 'Today', title: s.text.trim().slice(0, 56) || 'A new page', tags: s.tags, body: s.text + ' ' + s.notes.map((x) => x.text).join(' ') },
+    { id: 2, when: 'Yesterday', title: 'I keep putting off the hard email', body: 'the email is about pricing and I keep softening it', tags: ['work'] },
+    { id: 3, when: 'Monday, 21 December', title: 'Ideas for the trip, mostly food', tags: ['travel', 'ideas'] },
+    { id: 4, when: 'Friday, 18 December', title: 'What am I working on today', tags: ['work'] }
+  ];
+  const q = s.query.toLowerCase();
+  const kept = all.filter((p) => !s.gone.includes(p.id));
+  const used = [...new Set(kept.flatMap((p) => p.tags))];
+  const active = used.includes(s.tagFilter) ? s.tagFilter : null;
+  const filters = used.map((name) => ({ name: '#' + name, tag: name, on: name === active, bg: name === active ? ink : 'transparent', fg: name === active ? (d ? '#161616' : '#f7f7f7') : ink, pick: set({ tagFilter: name === active ? null : name }) }));
+  // every finished word becomes a tag; a leading # typed by hand is dropped so it is not doubled
+  // sample search matches words; the real feature would match meaning
+  const skip = ['what', 'about', 'that', 'this', 'have', 'with', 'when', 'where', 'said'];
+  const keys = (s.find.toLowerCase().match(/[a-z]{4,}/g) || []).filter((w) => !skip.includes(w));
+  const hit = (t) => keys.some((k) => t.toLowerCase().includes(k));
+  const found = [
+    ...kept.filter((p) => p.id !== 1 && hit([p.title, p.body || '', ...p.tags].join(' '))).map((p) => ({ where: p.when, text: p.title, open: set({ ai: false, status: 'idle', screen: 'pages', query: keys[0] }) })),
+    ...(hit(s.text) ? [{ where: 'Today', text: s.text.trim().slice(0, 48), open: set({ ai: false, status: 'idle' }) }] : []),
+    ...s.notes.filter((n) => hit(n.text)).map((n) => ({ where: 'Note', text: n.text, open: set({ ai: false, status: 'idle' }) }))
+  ];
+  const addTags = (words, rest) => this.setState((st) => {
+    const fresh = words.map((w) => w.replace(/^#+/, '').toLowerCase()).filter(Boolean);
+    return { draft: rest, tags: [...new Set([...st.tags, ...fresh])] };
+  });
+  const pages = kept.filter((p) => (!active || p.tags.includes(active)) && [p.title, p.body || '', ...p.tags.map((t) => '#' + t)].join(' ').toLowerCase().includes(q))
+    .map((p) => ({ ...p, tagText: p.tags.length ? ' · ' + p.tags.map((t) => '#' + t).join(' ') : '', open: go('write'), remove: set({ gone: [...s.gone, p.id] }) }));
+  return {
+    date: new Date().toLocaleDateString('en-GB', { weekday: 'long' }) + ', ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }), time: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), paper: d ? '#d8d4c9' : '#fbf9f3', bg: d ? '#161616' : '#f7f7f7', card: d ? '#222222' : '#ffffff', ink, line, soft: d ? '#a0a0a0' : '#636363',
+    isWrite: s.screen === 'write', isSession: s.screen === 'session', isDone: s.screen === 'done', isPages: s.screen === 'pages', isPage: s.screen !== 'pages',
+    showLook: s.screen === 'write' && s.panel === 'look', showMore: s.screen === 'write' && s.panel === 'more',
+    chrome: s.quiet && !s.panel ? 0 : 1, wide: !(s.research && s.screen === 'write'),
+    saved: s.text ? 'Saved' : '',
+    wake: () => { if (this.state.quiet) this.setState({ quiet: false }); },
+    key: (e) => {
+      if (e.key === 'Escape') this.setState({ panel: null, ai: false, quiet: false });
+      if (e.key === 'Tab') this.setState({ quiet: false });
+      if (this.state.keep && this.state.screen === 'session' && (e.key === 'Backspace' || e.key === 'Delete')) e.preventDefault();
+    },
+    research: s.research && (s.screen === 'write'), paneW: s.research && s.screen === 'write' ? '400px' : '0px',
+    colW: s.research && s.screen === 'write' ? '460px' : measure,
+    toggleResearch: set({ research: !s.research, panel: null, quiet: false }),
+    quote: set({ text: (s.text ? s.text + '\n\n' : '') + '"With the body busy, loose ideas have room to connect."' }),
+    hasDot: s.screen === 'write', aiOpen: s.ai && s.screen === 'write',
+    dotRight: s.research && s.screen === 'write' ? '418px' : '18px', dotFade: s.quiet && !s.ai ? 0.4 : 1, ringLine: d ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.10)', glass: d ? 'linear-gradient(150deg, rgba(255,255,255,0.22), rgba(255,255,255,0.03) 60%, rgba(255,255,255,0.10))' : 'linear-gradient(150deg, rgba(255,255,255,0.95), rgba(255,255,255,0.15) 60%, rgba(255,255,255,0.6))',
+    hint: !s.ai && (s.status !== 'idle' || !s.aiSeen) ? 1 : 0, toggleAi: set({ aiSeen: true, ai: !s.ai, panel: null, quiet: false }),
+    canTag: s.screen === 'write' || s.screen === 'done', draft: s.draft, filters,
+    tags: s.tags.map((name) => ({ name, remove: set({ tags: s.tags.filter((t) => t !== name) }) })),
+    tagHint: s.tags.length ? 'Add tag' : 'Add tags',
+    typeTag: (e) => { const parts = e.target.value.split(/[\s,]+/); const rest = parts.pop(); addTags(parts, rest); },
+    tagDone: () => addTags([this.state.draft], ''),
+    tagKey: (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); addTags([this.state.draft], ''); }
+      if (e.key === 'Backspace' && !this.state.draft) this.setState((st) => ({ tags: st.tags.slice(0, -1) }));
+    },
+    find: s.find, busy: s.status === 'working', ready: s.status === 'ready',
+    typeFind: (e) => this.setState({ find: e.target.value, status: 'idle' }),
+    findKey: (e) => {
+      if (e.key !== 'Enter' || !this.state.find.trim()) return;
+      e.preventDefault();
+      this.setState({ status: 'working', ai: false });
+      clearTimeout(this.finder);
+      this.finder = setTimeout(() => this.setState((st) => st.status === 'working' ? { status: 'ready' } : {}), 2200);
+    },
+    found, nothing: s.status === 'ready' && !found.length,
+    hintText: s.status === 'working' ? 'Searching…' : s.status === 'ready' ? (found.length ? 'Found ' + found.length : 'Nothing found') : 'Ask AI',
+    typer: s.font === 'Typewriter' && s.screen !== 'pages', plain: s.font !== 'Typewriter',
+    sheetW: s.research && s.screen === 'write' ? '480px' : parseInt(measure, 10) + 64 + 'px',
+    rollerW: s.research && s.screen === 'write' ? '532px' : parseInt(measure, 10) + 160 + 'px',
+    sound: s.sound, toggleSound: set({ sound: !s.sound }), soundLabel: s.sound ? 'Typing sounds: on' : 'Typing sounds: off',
+    clack: (e) => {
+      if (!this.state.sound || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key.length === 1 || e.key === 'Enter' || e.key === 'Backspace') this.click(e.key);
+    },
+    notes, noteGone: !!s.lastNote && s.screen === 'write',
+    addNote: () => this.setState((st) => ({ lastNote: null, panel: null, notes: [...st.notes, { id: Date.now(), text: '', x: 772, y: 96 + (st.notes.length % 3) * 152 }] })),
+    undoNote: set({ notes: s.lastNote ? [...s.notes, s.lastNote] : s.notes, lastNote: null }),
+    roll: -(s.paperH || 0) + 'px',
+    text: s.text, type: (e) => this.setState({ text: e.target.value, paperH: e.target.scrollHeight || 0, panel: null, ai: false, quiet: true }),
+    font: fontMap[s.font], size: sizeMap[s.size],
+    goWrite: go('write'), goPages: go('pages'), finish: go('done'),
+    mins: s.mins, shorter: set({ mins: Math.max(5, s.mins - 5) }), longer: set({ mins: Math.min(45, s.mins + 5) }),
+    start: set({ screen: 'session', panel: null, secs: s.mins * 60 }),
+    left: Math.floor(s.secs / 60) + ':' + String(s.secs % 60).padStart(2, '0'),
+    progress: (100 * (1 - s.secs / (s.mins * 60))) + '%',
+    toggleKeep: set({ keep: !s.keep }), keepLabel: s.keep ? 'Delete is off' : 'Turn off delete',
+    words: n === 1 ? '1 word.' : n + ' words.',
+    toggleLook: set({ ai: false, panel: s.panel === 'look' ? null : 'look' }),
+    toggleMore: set({ ai: false, panel: s.panel === 'more' ? null : 'more' }),
+    toggleDark: set({ dark: !d }), themeLabel: d ? 'Use light theme' : 'Use dark theme',
+    fonts: Object.keys(fontMap).map((k) => ({ name: k, css: fontMap[k], on: k === s.font, ring: ring(k === s.font), pick: set({ font: k }) })),
+    sizes: Object.keys(sizeMap).map((k) => ({ name: k, on: k === s.size, ring: ring(k === s.size), pick: set({ size: k }) })),
+    menu: [
+      { name: 'Full screen', hint: 'Nothing but the page' },
+      { name: 'Record a video entry', hint: 'Talk instead of typing' },
+
+      { name: 'Save as PDF', hint: 'A copy you can share or print' },
+      { name: 'Open my files', hint: 'Your pages are plain files on this computer' }
+    ],
+    query: s.query, search: (e) => this.setState({ query: e.target.value }),
+    pages, none: pages.length === 0, canUndo: s.gone.length > 0,
+    undo: set({ gone: s.gone.slice(0, -1) })
+  };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>freewrite proposed prototype</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime&family=Lato:wght@400;700&family=Lora&display=swap">
+<style>body{margin:0}a{color:#2f5f8f}a:hover{color:#1d3e5e}button{font:inherit;cursor:pointer}textarea::placeholder{color:#8a8a8a}</style>
+</helmet>
+<div style="width: 940px; height: 720px; position: relative; overflow: hidden; background: {{bg}}; color: {{ink}}; font-family: Lato, sans-serif">
+
+<sc-if value="{{isWelcome}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; padding: 40px">
+<h1 style="margin: 0; font-size: 34px; font-weight: 400">A quiet place to write.</h1>
+<p style="margin: 0; font-size: 17px; line-height: 1.6; color: {{soft}}">Open it and type. Everything saves by itself<br>and stays on this computer.</p>
+<button onClick="{{goWrite}}" style="margin-top: 12px; min-height: 48px; padding: 0 28px; border-radius: 24px; border: 0; background: {{ink}}; color: {{bg}}; font-size: 16px">Start writing</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isEditor}}" hint-placeholder-val="{{true}}">
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center">
+<div style="width: 620px; padding-top: 56px; font-size: 13px; color: {{soft}}; visibility: {{dateVis}}">Thursday, 24 December</div>
+<textarea aria-label="Your page" value="{{text}}" onChange="{{type}}" placeholder="What's on your mind?" spellcheck="false" style="width: 620px; flex-grow: 1; margin: 16px 0 80px; padding: 0; border: 0; outline: none; resize: none; background: transparent; color: {{ink}}; font-family: {{font}}; font-size: {{size}}; line-height: 1.7"></textarea>
+</div>
+</sc-if>
+
+<sc-if value="{{isWrite}}" hint-placeholder-val="{{true}}">
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 64px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between">
+<button onClick="{{goPages}}" style="min-height: 44px; min-width: 120px; text-align: left; background: none; border: 0; color: {{soft}}">All pages</button>
+<button onClick="{{startSession}}" style="min-height: 44px; padding: 0 22px; border-radius: 22px; border: 1px solid {{line}}; background: none; color: {{ink}}">Write for 10 minutes</button>
+<div style="min-width: 120px; display: flex; justify-content: flex-end; gap: 4px">
+<button aria-label="Text and colour" onClick="{{toggleLook}}" style="width: 44px; height: 44px; background: none; border: 0; color: {{soft}}">Aa</button>
+<button aria-label="More options" onClick="{{toggleMore}}" style="width: 44px; height: 44px; background: none; border: 0; color: {{soft}}; font-weight: 700">•••</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isSession}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; left: 0; top: 0; height: 3px; width: {{progress}}; background: #3f74a8"></div>
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 64px; display: flex; align-items: center; justify-content: center; gap: 20px; font-size: 13px; color: {{soft}}">
+<span>{{left}} left</span>
+<button onClick="{{finish}}" style="min-height: 44px; background: none; border: 0; color: {{soft}}; text-decoration: underline">Skip to the end (demo)</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isDone}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; left: 190px; right: 190px; bottom: 28px; padding: 24px; border-radius: 16px; background: {{card}}; border: 1px solid {{line}}; display: flex; flex-direction: column; gap: 14px; align-items: center; text-align: center">
+<div style="font-size: 20px">You wrote for 10 minutes. {{words}}</div>
+<div style="display: flex; gap: 10px">
+<button onClick="{{goWrite}}" style="min-height: 44px; padding: 0 22px; border-radius: 22px; border: 0; background: {{ink}}; color: {{bg}}">Keep writing</button>
+<button onClick="{{goPages}}" style="min-height: 44px; padding: 0 22px; border-radius: 22px; border: 1px solid {{line}}; background: none; color: {{ink}}">Done for today</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{showLook}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; right: 20px; bottom: 68px; width: 260px; padding: 14px; border-radius: 14px; background: {{card}}; border: 1px solid {{line}}; box-shadow: 0 10px 30px rgba(0,0,0,0.14); display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; gap: 6px"><sc-for list="{{fonts}}" as="f" hint-placeholder-count="3"><button onClick="{{f.pick}}" style="flex-grow: 1; min-height: 44px; border-radius: 8px; border: {{f.ring}}; background: none; color: {{ink}}; font-family: {{f.css}}">{{f.name}}</button></sc-for></div>
+<div style="display: flex; gap: 6px"><sc-for list="{{sizes}}" as="s" hint-placeholder-count="3"><button onClick="{{s.pick}}" style="flex-grow: 1; min-height: 44px; border-radius: 8px; border: {{s.ring}}; background: none; color: {{ink}}">{{s.name}}</button></sc-for></div>
+<button onClick="{{toggleDark}}" style="min-height: 44px; border-radius: 8px; border: 1px solid {{line}}; background: none; color: {{ink}}">{{themeLabel}}</button>
+</div>
+</sc-if>
+
+<sc-if value="{{showMore}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; right: 20px; bottom: 68px; width: 300px; padding: 8px; border-radius: 14px; background: {{card}}; border: 1px solid {{line}}; box-shadow: 0 10px 30px rgba(0,0,0,0.14); display: flex; flex-direction: column">
+<sc-for list="{{menu}}" as="m" hint-placeholder-count="5"><div style="padding: 9px 12px"><div style="font-size: 14px">{{m.name}}</div><div style="font-size: 12px; color: {{soft}}">{{m.hint}}</div></div></sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{isPages}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding-top: 40px">
+<div style="width: 620px; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; align-items: center"><h1 style="margin: 0; font-size: 24px; font-weight: 400">Your pages</h1><button onClick="{{goWrite}}" style="min-height: 44px; background: none; border: 0; color: {{soft}}">Back to writing</button></div>
+<input aria-label="Search your pages" value="{{query}}" onChange="{{search}}" placeholder="Search your words" style="min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid {{line}}; background: transparent; color: {{ink}}; font: inherit">
+<sc-for list="{{pages}}" as="p" hint-placeholder-count="4">
+<button onClick="{{p.open}}" style="text-align: left; padding: 14px 4px; background: none; border: 0; border-bottom: 1px solid {{line}}; color: {{ink}}; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: {{soft}}">{{p.when}}</span><span style="font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 612px">{{p.title}}</span></button>
+</sc-for>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":940,"height":720}}'>
+class Component extends DCLogic {
+state = { screen: 'welcome', panel: null, text: '', font: 'Clean', size: 'Medium', dark: false, secs: 600, query: '' };
+componentDidMount() {
+  this.timer = setInterval(() => {
+    if (this.state.screen !== 'session') return;
+    const s = this.state.secs - 1;
+    this.setState(s <= 0 ? { screen: 'done', secs: 0 } : { secs: s });
+  }, 1000);
+}
+componentWillUnmount() { clearInterval(this.timer); }
+renderVals() {
+  const s = this.state, d = s.dark;
+  const go = (screen) => () => this.setState({ screen, panel: null });
+  const line = d ? '#3a3a3a' : '#d8d6d2', ink = d ? '#e8e6e3' : '#2b2b2b';
+  const ring = (on) => on ? '2px solid ' + ink : '1px solid ' + line;
+  const fontMap = { Clean: 'Lato, sans-serif', Book: 'Lora, serif', Typewriter: "'Courier Prime', monospace" };
+  const sizeMap = { Small: '17px', Medium: '20px', Large: '24px' };
+  const n = s.text.trim() ? s.text.trim().split(/\s+/).length : 0;
+  const today = s.text.trim() || 'A new page';
+  const all = [
+    { when: 'Today', title: today },
+    { when: 'Yesterday', title: 'I keep putting off the hard email and I think I know why' },
+    { when: 'Monday, 21 December', title: 'Ideas for the trip, mostly food' },
+    { when: 'Friday, 18 December', title: 'What am I working on today, and why does it matter' }
+  ];
+  const q = s.query.toLowerCase();
+  return {
+    bg: d ? '#161616' : '#faf9f7', card: d ? '#202020' : '#ffffff', ink, line, soft: d ? '#a3a19d' : '#66645f',
+    isWelcome: s.screen === 'welcome', isWrite: s.screen === 'write', isSession: s.screen === 'session', isDone: s.screen === 'done', isPages: s.screen === 'pages',
+    isEditor: s.screen === 'write' || s.screen === 'session' || s.screen === 'done',
+    showLook: s.screen === 'write' && s.panel === 'look', showMore: s.screen === 'write' && s.panel === 'more',
+    dateVis: s.screen === 'session' ? 'hidden' : 'visible',
+    text: s.text, type: (e) => this.setState({ text: e.target.value, panel: null }),
+    font: fontMap[s.font], size: sizeMap[s.size],
+    goWrite: go('write'), goPages: go('pages'), finish: go('done'),
+    startSession: () => this.setState({ screen: 'session', panel: null, secs: 600 }),
+    left: Math.floor(s.secs / 60) + ':' + String(s.secs % 60).padStart(2, '0'),
+    progress: ((600 - s.secs) / 6) + '%',
+    words: n === 1 ? '1 word.' : n + ' words.',
+    toggleLook: () => this.setState({ panel: s.panel === 'look' ? null : 'look' }),
+    toggleMore: () => this.setState({ panel: s.panel === 'more' ? null : 'more' }),
+    toggleDark: () => this.setState({ dark: !d }), themeLabel: d ? 'Switch to light' : 'Switch to dark',
+    fonts: Object.keys(fontMap).map((k) => ({ name: k, css: fontMap[k], ring: ring(k === s.font), pick: () => this.setState({ font: k }) })),
+    sizes: Object.keys(sizeMap).map((k) => ({ name: k, ring: ring(k === s.size), pick: () => this.setState({ size: k }) })),
+    menu: [
+      { name: 'Full screen', hint: 'Nothing but the page' },
+      { name: 'Keep going mode', hint: 'Turns off delete, so you don\'t edit as you go' },
+      { name: 'Record a video entry', hint: 'Talk instead of type' },
+      { name: 'Reflect with AI', hint: 'Sends this page to ChatGPT or Claude' },
+      { name: 'Save as PDF', hint: 'Or open the folder with your files' }
+    ],
+    query: s.query, search: (e) => this.setState({ query: e.target.value }),
+    pages: all.filter((p) => p.title.toLowerCase().includes(q)).map((p) => ({ ...p, open: go('write') }))
+  };
+}
+}
+</script>
+</body>
+</html>

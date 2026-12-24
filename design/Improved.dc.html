@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>freewrite, second proposal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime&family=Lato:wght@400;700&family=Lora&display=swap">
+<style>
+body{margin:0;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+h1,h2{text-wrap:balance;letter-spacing:-0.01em}p{text-wrap:pretty}
+a{color:#2f5f8f}a:hover{color:#1d3e5e}
+button{font:inherit;cursor:pointer;color:inherit;background:none;border:0;border-radius:10px;min-height:44px;padding:0 14px;transition:transform 140ms cubic-bezier(0.23,1,0.32,1)}
+button:active{transform:scale(0.97)}
+@media (hover:hover) and (pointer:fine){button:not(.halo):hover{background:rgba(128,128,128,0.10)}}
+button:focus-visible,input:focus-visible{outline:2px solid #767676;outline-offset:2px}
+textarea::placeholder{color:#737373}
+::selection{background:rgba(128,128,128,0.28)}
+.fade{transition:opacity 240ms cubic-bezier(0.23,1,0.32,1)}
+.pop{transform-origin:bottom right;transition:opacity 160ms cubic-bezier(0.23,1,0.32,1),transform 160ms cubic-bezier(0.23,1,0.32,1);@starting-style{opacity:0;transform:scale(0.96)}}
+@media (prefers-reduced-motion: reduce){button{transition:none}.pop{transition:opacity 160ms ease;transform:none}}
+</style>
+</helmet>
+<div onMouseMove="{{wake}}" onKeyDown="{{key}}" style="width: 940px; height: 720px; position: relative; overflow: hidden; background: {{bg}}; color: {{ink}}; font-family: Lato, sans-serif; font-size: 14px">
+
+<sc-if value="{{isPage}}" hint-placeholder-val="{{true}}">
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center">
+<div class="fade" style="width: {{colW}}; padding-top: 56px; display: flex; justify-content: space-between; font-size: 13px; color: {{soft}}; opacity: {{chrome}}"><span>Thursday, 24 December</span><span role="status">{{saved}}</span></div>
+<textarea aria-label="Today's page" value="{{text}}" onChange="{{type}}" placeholder="What’s on your mind? Just start typing." spellcheck="false" style="width: {{colW}}; flex-grow: 1; margin: 20px 0 88px; padding: 0; border: 0; outline: none; resize: none; background: transparent; color: {{ink}}; caret-color: {{ink}}; font-family: {{font}}; font-size: {{size}}; line-height: 1.6"></textarea>
+</div>
+</sc-if>
+
+<sc-if value="{{isWrite}}" hint-placeholder-val="{{true}}">
+<div class="fade" onFocus="{{wake}}" style="position: absolute; left: 0; right: 0; bottom: 0; height: 72px; padding: 0 20px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; opacity: {{chrome}}">
+<div><button onClick="{{goPages}}" style="color: {{soft}}">Past pages</button></div>
+<div style="display: flex; border: 1px solid {{line}}; border-radius: 24px; padding: 2px">
+<button onClick="{{start}}" style="border-radius: 22px; font-weight: 700">Write for {{mins}} minutes</button>
+<button aria-label="Change session length, now {{mins}} minutes" onClick="{{cycle}}" style="border-radius: 22px; color: {{soft}}">Change</button>
+</div>
+<div style="display: flex; justify-content: flex-end"><button onClick="{{toggleLook}}" style="color: {{soft}}">Look</button><button onClick="{{toggleMore}}" style="color: {{soft}}">More</button></div>
+</div>
+</sc-if>
+
+<sc-if value="{{isSession}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; left: 0; top: 0; height: 3px; width: {{progress}}; background: {{soft}}"></div>
+<div class="fade" onFocus="{{wake}}" style="position: absolute; left: 0; right: 0; bottom: 0; height: 72px; display: flex; align-items: center; justify-content: center; gap: 12px; color: {{soft}}; opacity: {{chrome}}">
+<span style="font-variant-numeric: tabular-nums">{{left}} left</span>
+<button onClick="{{toggleKeep}}">{{keepLabel}}</button>
+<button onClick="{{finish}}">Finish now</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isDone}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 88px; display: flex; align-items: center; justify-content: center; gap: 12px; border-top: 1px solid {{line}}; background: {{bg}}">
+<span role="status" style="font-size: 16px; margin-right: 12px; font-variant-numeric: tabular-nums">Time’s up. You wrote {{words}}</span>
+<button onClick="{{goWrite}}" style="border: 1px solid {{line}}; border-radius: 22px">Keep writing</button>
+<button onClick="{{goPages}}" style="border-radius: 22px; background: {{ink}}; color: {{bg}}">Done for today</button>
+</div>
+</sc-if>
+
+<sc-if value="{{showLook}}" hint-placeholder-val="{{false}}">
+<div class="pop" style="position: absolute; right: 20px; bottom: 76px; width: 300px; padding: 12px; border-radius: 14px; background: {{card}}; box-shadow: 0 10px 34px rgba(0,0,0,0.18); display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; gap: 6px"><sc-for list="{{fonts}}" as="f" hint-placeholder-count="3"><button onClick="{{f.pick}}" aria-pressed="{{f.on}}" style="flex-grow: 1; padding: 0 6px; border: {{f.ring}}; font-family: {{f.css}}">{{f.name}}</button></sc-for></div>
+<div style="display: flex; gap: 6px"><sc-for list="{{sizes}}" as="s" hint-placeholder-count="3"><button onClick="{{s.pick}}" aria-pressed="{{s.on}}" style="flex-grow: 1; border: {{s.ring}}">{{s.name}}</button></sc-for></div>
+<button onClick="{{toggleDark}}" style="border: 1px solid {{line}}">{{themeLabel}}</button>
+</div>
+</sc-if>
+
+<sc-if value="{{showMore}}" hint-placeholder-val="{{false}}">
+<div class="pop" style="position: absolute; right: 20px; bottom: 76px; width: 320px; padding: 6px; border-radius: 14px; background: {{card}}; box-shadow: 0 10px 34px rgba(0,0,0,0.18); display: flex; flex-direction: column">
+<sc-for list="{{menu}}" as="m" hint-placeholder-count="5"><button style="text-align: left; padding: 8px 12px; display: flex; flex-direction: column"><span>{{m.name}}</span><span style="font-size: 12px; color: {{soft}}">{{m.hint}}</span></button></sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{isPages}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; inset: 0; display: flex; justify-content: center; padding-top: 40px">
+<div style="width: 620px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: center"><h1 style="margin: 0; font-size: 24px; font-weight: 400">Past pages</h1><button onClick="{{goWrite}}" style="color: {{soft}}">Back to today</button></div>
+<input aria-label="Search past pages" value="{{query}}" onChange="{{search}}" placeholder="Search your words" style="min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid {{line}}; background: transparent; color: {{ink}}; font: inherit">
+<sc-for list="{{pages}}" as="p" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; border-bottom: 1px solid {{line}}">
+<button onClick="{{p.open}}" style="flex-grow: 1; min-width: 0; text-align: left; padding: 12px 8px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: {{soft}}">{{p.when}}</span><span style="font-size: 16px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{p.title}}</span></button>
+<button aria-label="Delete page from {{p.when}}" onClick="{{p.remove}}" style="color: {{soft}}">Delete</button>
+</div>
+</sc-for>
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><p style="color: {{soft}}">No pages match your search.</p></sc-if>
+<sc-if value="{{canUndo}}" hint-placeholder-val="{{false}}"><div role="status" style="display: flex; align-items: center; gap: 8px">Page deleted. <button onClick="{{undo}}" style="text-decoration: underline">Undo</button></div></sc-if>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":940,"height":720}}'>
+class Component extends DCLogic {
+state = { screen: 'write', panel: null, quiet: false, text: '', font: 'Clean', size: 'Medium', dark: false, mins: 10, secs: 600, keep: false, query: '', gone: [] };
+componentDidMount() {
+  this.timer = setInterval(() => {
+    if (this.state.screen !== 'session') return;
+    const s = this.state.secs - 1;
+    this.setState(s <= 0 ? { screen: 'done', secs: 0, quiet: false } : { secs: s });
+  }, 1000);
+}
+componentWillUnmount() { clearInterval(this.timer); }
+renderVals() {
+  const s = this.state, d = s.dark;
+  const set = (o) => () => this.setState(o);
+  const go = (screen) => set({ screen, panel: null, quiet: false });
+  const line = d ? '#3a3a3a' : '#dcdcdc', ink = d ? '#e6e6e6' : '#333333';
+  const ring = (on) => on ? '2px solid ' + ink : '1px solid ' + line;
+  const fontMap = { Clean: 'Lato, sans-serif', Book: 'Lora, serif', Typewriter: "'Courier Prime', monospace" };
+  const sizeMap = { Small: '17px', Medium: '20px', Large: '24px' };
+  const measure = { Small: '560px', Medium: '640px', Large: '720px' }[s.size];
+  const n = s.text.trim() ? s.text.trim().split(/\s+/).length : 0;
+  const all = [
+    { id: 1, when: 'Today', title: s.text.trim().slice(0, 56) || 'A new page' },
+    { id: 2, when: 'Yesterday', title: 'I keep putting off the hard email' },
+    { id: 3, when: 'Monday, 21 December', title: 'Ideas for the trip, mostly food' },
+    { id: 4, when: 'Friday, 18 December', title: 'What am I working on today' }
+  ];
+  const q = s.query.toLowerCase();
+  const pages = all.filter((p) => !s.gone.includes(p.id) && p.title.toLowerCase().includes(q))
+    .map((p) => ({ ...p, open: go('write'), remove: set({ gone: [...s.gone, p.id] }) }));
+  return {
+    bg: d ? '#161616' : '#f7f7f7', card: d ? '#222222' : '#ffffff', ink, line, soft: d ? '#a0a0a0' : '#636363',
+    isWrite: s.screen === 'write', isSession: s.screen === 'session', isDone: s.screen === 'done', isPages: s.screen === 'pages', isPage: s.screen !== 'pages',
+    showLook: s.screen === 'write' && s.panel === 'look', showMore: s.screen === 'write' && s.panel === 'more',
+    chrome: s.quiet && !s.panel ? 0 : 1,
+    saved: s.text ? 'Saved' : '',
+    wake: () => { if (this.state.quiet) this.setState({ quiet: false }); },
+    key: (e) => {
+      if (e.key === 'Escape') this.setState({ panel: null, quiet: false });
+      if (e.key === 'Tab') this.setState({ quiet: false });
+      if (this.state.keep && this.state.screen === 'session' && (e.key === 'Backspace' || e.key === 'Delete')) e.preventDefault();
+    },
+    text: s.text, type: (e) => this.setState({ text: e.target.value, panel: null, quiet: true }),
+    font: fontMap[s.font], size: sizeMap[s.size], colW: measure,
+    goWrite: go('write'), goPages: go('pages'), finish: go('done'),
+    mins: s.mins, cycle: set({ mins: { 5: 10, 10: 15, 15: 25, 25: 5 }[s.mins] }),
+    start: set({ screen: 'session', panel: null, secs: s.mins * 60 }),
+    left: Math.floor(s.secs / 60) + ':' + String(s.secs % 60).padStart(2, '0'),
+    progress: (100 * (1 - s.secs / (s.mins * 60))) + '%',
+    toggleKeep: set({ keep: !s.keep }), keepLabel: s.keep ? 'Delete is off' : 'Turn off delete',
+    words: n === 1 ? '1 word.' : n + ' words.',
+    toggleLook: set({ panel: s.panel === 'look' ? null : 'look' }),
+    toggleMore: set({ panel: s.panel === 'more' ? null : 'more' }),
+    toggleDark: set({ dark: !d }), themeLabel: d ? 'Use light theme' : 'Use dark theme',
+    fonts: Object.keys(fontMap).map((k) => ({ name: k, css: fontMap[k], on: k === s.font, ring: ring(k === s.font), pick: set({ font: k }) })),
+    sizes: Object.keys(sizeMap).map((k) => ({ name: k, on: k === s.size, ring: ring(k === s.size), pick: set({ size: k }) })),
+    menu: [
+      { name: 'Full screen', hint: 'Nothing but the page' },
+      { name: 'Record a video entry', hint: 'Talk instead of typing' },
+      { name: 'Reflect with AI', hint: 'Sends this page to ChatGPT or Claude' },
+      { name: 'Save as PDF', hint: 'A copy you can share or print' },
+      { name: 'Open my files', hint: 'Your pages are plain files on this computer' }
+    ],
+    query: s.query, search: (e) => this.setState({ query: e.target.value }),
+    pages, none: pages.length === 0, canUndo: s.gone.length > 0,
+    undo: set({ gone: s.gone.slice(0, -1) })
+  };
+}
+}
+</script>
+</body>
+</html>
