@@ -6,7 +6,9 @@ const { app, net, utilityProcess } = require("electron");
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
-const { execFile } = require("child_process");
+const { pipeline } = require("stream/promises");
+const bz2 = require("unbzip2-stream");
+const tar = require("tar-stream");
 
 const RELEASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/";
 const MODEL = "sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8";
@@ -42,12 +44,18 @@ async function fetchFile({ file, sha256 }, signal, onBytes) {
   fs.renameSync(out, path.join(dir(), file));
 }
 
-function unpack(archive) {
-  // Windows ships its own tar; name it so another tar on PATH isn't picked up
-  const tar = process.platform === "win32" ? path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe") : "tar";
-  return new Promise((resolve, reject) => {
-    execFile(tar, ["-xjf", archive], { cwd: dir(), windowsHide: true }, (err) => (err ? reject(err) : resolve()));
-  });
+// Unpacked here, not with the system's tar: on many Windows 10 computers tar can't read .bz2.
+async function unpack(archive) {
+  const extract = tar.extract();
+  const feeding = pipeline(fs.createReadStream(path.join(dir(), archive)), bz2(), extract);
+  feeding.catch(() => {}); // awaited below; also ends the loop if it fails
+  for await (const entry of extract) {
+    const name = path.posix.basename(entry.header.name);
+    if (KEEP.includes(name)) await pipeline(entry, fs.createWriteStream(path.join(dir(), name + ".part")));
+    else entry.resume();
+  }
+  await feeding;
+  for (const f of KEEP) fs.renameSync(path.join(dir(), f + ".part"), path.join(dir(), f));
 }
 
 async function install(onProgress) {
@@ -66,8 +74,6 @@ async function install(onProgress) {
   onProgress(100); // unpacking takes a little while
   const archive = DOWNLOADS[1].file;
   await unpack(archive);
-  for (const f of KEEP) fs.renameSync(path.join(dir(), MODEL, f), path.join(dir(), f));
-  fs.rmSync(path.join(dir(), MODEL), { recursive: true, force: true });
   fs.rmSync(path.join(dir(), archive), { force: true });
 }
 
