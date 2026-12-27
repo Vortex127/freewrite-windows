@@ -20,6 +20,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "research.js",
       "transcription/**",
       "renderer/**",
       "assets/icon.png"
@@ -27,5 +28,8 @@
     "win": {
       "icon": "assets/icon.ico"
     }
+  },
+  "dependencies": {
+    "@mozilla/readability": "^0.6.0"
   }
 }
