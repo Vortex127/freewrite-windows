@@ -53,6 +53,16 @@ input::placeholder, textarea::placeholder { color: var(--soft); }
 .field, #search, #findInput, #address { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); }
 ::selection { background: rgba(128,128,128,0.28); }
 
+/* a thin rounded thumb, no track or arrows: shown while the pointer is over the area, hidden while typing.
+   Don't add scrollbar-width or scrollbar-color, they switch these rules off. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-button { display: none; }
+::-webkit-scrollbar-thumb { min-height: 40px; border: 3px solid transparent; border-radius: 5px; background-clip: padding-box; background-color: transparent; }
+*:hover::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--ink) 30%, transparent); }
+*::-webkit-scrollbar-thumb:hover, *::-webkit-scrollbar-thumb:active { background-color: color-mix(in srgb, var(--ink) 55%, transparent); }
+body.quiet *::-webkit-scrollbar-thumb { background-color: transparent; }
+
 .chrome { transition: opacity 240ms var(--ease); }
 body.quiet .chrome { opacity: 0; }
 
@@ -68,8 +78,8 @@ body.quiet .chrome { opacity: 0; }
 #tagInput { flex: 1; min-width: 80px; min-height: 28px; padding: 0; border: 0; outline: none; }
 
 #sheetArea { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; }
-#sheet { flex: 1; min-height: 0; width: min(var(--measure), 100% - 48px); margin: 20px 0 16px; display: flex; flex-direction: column; }
-#editor { flex: 1; width: 100%; padding: 0; border: 0; outline: none; resize: none; background: transparent; color: var(--ink); caret-color: var(--ink); font-family: var(--font); font-size: var(--size); line-height: 1.6; }
+#sheet { flex: 1; min-height: 0; width: 100%; margin: 20px 0 16px; display: flex; flex-direction: column; }
+#editor { flex: 1; width: 100%; padding: 0 max(24px, (100% - var(--measure)) / 2); border: 0; outline: none; resize: none; background: transparent; color: var(--ink); caret-color: var(--ink); font-family: var(--font); font-size: var(--size); line-height: 1.6; }
 .grain, #roller { display: none; }
 .page-foot { height: 88px; flex-shrink: 0; }
 #videoPlayer { flex: 1; min-height: 0; width: calc(100% - 48px); margin: 16px 0; background: #000; border-radius: 10px; }
@@ -85,7 +95,7 @@ body.typer #sheet {
   background: linear-gradient(to top, rgba(40,30,10,0.18), rgba(40,30,10,0.04) 18px, rgba(0,0,0,0) 40px), linear-gradient(90deg, rgba(40,30,10,0.05), rgba(0,0,0,0) 6%, rgba(0,0,0,0) 94%, rgba(40,30,10,0.05)), var(--paper);
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.8), 0 1px 2px rgba(0,0,0,0.14), 0 8px 24px rgba(0,0,0,0.10);
 }
-body.typer #editor { flex: none; field-sizing: content; overflow: hidden; color: #2a2824; caret-color: #2a2824; text-shadow: 0 0 0.6px currentColor; }
+body.typer #editor { padding: 0; flex: none; field-sizing: content; overflow: hidden; color: #2a2824; caret-color: #2a2824; text-shadow: 0 0 0.6px currentColor; }
 body.typer #editor::placeholder { color: #6b665c; }
 body.typer .grain { display: block; position: absolute; inset: 0; z-index: -1; opacity: 0.22; mix-blend-mode: multiply; pointer-events: none; }
 body.typer #roller { display: block; position: relative; flex-shrink: 0; width: var(--roller); height: 34px; }

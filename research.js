@@ -5,6 +5,10 @@ const { WebContentsView, session } = require("electron");
 const fs = require("fs");
 
 const ISOLATED_WORLD = 1001;
+// same scrollbar as the rest of the app (renderer/styles.css)
+const SCROLLBAR_CSS =
+  "::-webkit-scrollbar{width:12px;height:12px}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}" +
+  "::-webkit-scrollbar-button{display:none}::-webkit-scrollbar-thumb{min-height:48px;border:4px solid transparent;border-radius:6px;background:rgba(128,128,128,.35) content-box}";
 let win = null;
 let view = null;
 let reader = true;
@@ -91,7 +95,10 @@ function createView() {
     return { action: "deny" };
   });
   wc.on("will-navigate", (e, url) => !isWeb(url) && e.preventDefault());
-  wc.on("dom-ready", applyReader);
+  wc.on("dom-ready", () => {
+    wc.insertCSS(SCROLLBAR_CSS).catch(() => {});
+    applyReader();
+  });
   wc.on("did-navigate", () => send());
   wc.on("did-navigate-in-page", () => send());
   wc.on("did-fail-load", (_e, code, description, _url, isMainFrame) => {
