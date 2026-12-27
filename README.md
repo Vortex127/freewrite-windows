@@ -16,7 +16,8 @@ A minimalist writing environment:
 - **Looks**: Clean, Book or Typewriter (paper, roller and typing sounds), three sizes, light and dark.
 - **Research pane**: one page beside your writing, articles shown as text only. Nothing is remembered after you quit.
 - **Find in my writing**: the circle in the corner searches pages, notes and tags on your computer.
-- **Video entries**, transcripts and PDF export.
+- **Talk to write**: the microphone button turns your voice into text on this computer (English, one-time 200 MB download).
+- **PDF export**. Video entries made with earlier versions still play.
 
 ## Running it
 
@@ -27,17 +28,12 @@ npm start
 
 Requires Node 18+. On first run the app creates `Documents\Freewrite\`.
 
-## Transcription
+## Talk to write
 
-Video entries are transcribed using the **Windows built-in speech recognition engine**
-(`System.Speech` dictation from the .NET Framework). A tiny helper (`transcription/Transcriber.cs`)
-is compiled on demand with `csc.exe` — which is already on every Windows 10/11 machine — and cached
-under your app-data folder. Nothing is uploaded anywhere; recognition runs locally. Make sure the
-language you speak matches your Windows display language, and that "Online speech recognition" or
-the legacy speech recognizer is available for it.
-
-Note: transcription quality is that of the classic Windows dictation engine. If you want
-higher accuracy later, the same pipeline can be pointed at `whisper.cpp`.
+Speech is recognised on your computer with [Whisper base.en](https://github.com/openai/whisper) running on
+[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). The model (about 200 MB) is downloaded from the
+sherpa-onnx releases the first time you press the microphone, into the app's data folder. After that it
+works offline and no audio leaves the machine.
 
 ## Data compatibility with the mac app
 

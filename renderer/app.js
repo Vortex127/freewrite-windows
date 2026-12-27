@@ -102,6 +102,7 @@ window.addEventListener("focus", () => {
 });
 
 function openPage(page) {
+  if (page !== current) stopVoice();
   addTag($("tagInput").value);
   current = page;
   lastNote = null;
@@ -144,6 +145,7 @@ async function renderTranscriptButton() {
 
 function showScreen(next) {
   screen = next;
+  if (next === "pages" || next === "done") stopVoice();
   if (next !== "session") session = next === "done" ? session : null;
   document.body.classList.remove("quiet");
   setPanel(null);
@@ -775,127 +777,6 @@ api.onResearchState(({ url, canGoBack, error }) => {
   if (url && document.activeElement !== $("address")) $("address").value = url;
   $("backBtn").disabled = !canGoBack;
   if (error) toast(error);
-});
-
-// ---------------------------------------------------------------- video entries
-
-const VIDEO_MIME = [
-  ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", ".mp4"],
-  ["video/mp4", ".mp4"],
-  ["video/webm;codecs=vp9,opus", ".webm"],
-  ["video/webm;codecs=vp8,opus", ".webm"],
-  ["video/webm", ".webm"],
-];
-let stream = null;
-let recorder = null;
-let chunks = [];
-let recordingExt = ".webm";
-let recordingInterval = null;
-let transcriptionId = null;
-let transcript = "";
-let transcriptDone = null;
-
-$("videoBtn").onclick = async () => {
-  setPanel(null);
-  if (stream) return;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-  } catch (err) {
-    return toast(
-      err.name === "NotAllowedError"
-        ? "Camera or microphone access was denied. Allow it in Windows Settings > Privacy, then try again."
-        : "Could not open the camera: " + err.message
-    );
-  }
-  $("cameraPreview").srcObject = stream;
-  $("recorder").classList.remove("hidden");
-  api.researchPlace(null);
-};
-
-function closeRecorder() {
-  if (recorder && recorder.state !== "inactive") recorder.stop();
-  if (transcriptionId) api.stopTranscription(transcriptionId);
-  transcriptionId = null;
-  clearInterval(recordingInterval);
-  stream?.getTracks().forEach((t) => t.stop());
-  stream = null;
-  recorder = null;
-  $("recorder").classList.add("hidden");
-  $("recorderToggle").textContent = "Start recording";
-  $("recorderToggle").classList.remove("recording");
-  $("recorderStatus").textContent = "Camera ready";
-  $("recorderTimer").textContent = "0:00";
-  placeView();
-}
-$("recorderClose").onclick = closeRecorder;
-$("recorderToggle").onclick = () => (recorder ? stopRecording() : startRecording());
-
-async function startRecording() {
-  const [mime, ext] = VIDEO_MIME.find(([m]) => MediaRecorder.isTypeSupported(m)) || ["", ".webm"];
-  recordingExt = ext;
-  chunks = [];
-  try {
-    recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
-  } catch (err) {
-    $("recorderStatus").textContent = "Recorder failed";
-    return;
-  }
-  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-  recorder.start();
-  $("recorderToggle").textContent = "Stop recording";
-  $("recorderToggle").classList.add("recording");
-  $("recorderStatus").textContent = "Recording";
-  let seconds = 0;
-  recordingInterval = setInterval(() => ($("recorderTimer").textContent = clock(++seconds)), 1000);
-
-  transcript = "";
-  transcriptionId = crypto.randomUUID();
-  const res = await api.startTranscription(transcriptionId);
-  if (!res.ok) {
-    transcriptionId = null;
-    $("recorderStatus").textContent = "Recording (transcription unavailable)";
-  }
-}
-
-async function stopRecording() {
-  const active = recorder;
-  if (active.state === "inactive") return;
-  $("recorderStatus").textContent = "Finishing…";
-  clearInterval(recordingInterval);
-  await new Promise((resolve) => {
-    active.addEventListener("stop", resolve, { once: true });
-    active.stop();
-  });
-  const blob = new Blob(chunks, { type: active.mimeType || "video/webm" });
-  if (transcriptionId) {
-    const final = new Promise((resolve) => (transcriptDone = resolve));
-    await api.stopTranscription(transcriptionId);
-    await Promise.race([final, new Promise((r) => setTimeout(r, 5000))]);
-    transcriptionId = null;
-  }
-  closeRecorder();
-  await saveVideo(blob);
-}
-
-async function saveVideo(blob) {
-  // reuse the open page if nothing is on it yet
-  const page = current && !hasSomething(current) ? current : await blankPage();
-  const { dir } = await api.prepareVideoDir(page.id);
-  const res = await api.saveVideoFromBuffer(dir, recordingExt, new Uint8Array(await blob.arrayBuffer()));
-  if (!res.ok) return toast("Couldn't save the video: " + res.error);
-  const text = transcript.replace(/\s+/g, " ").trim();
-  if (text) await api.saveTranscript(dir, text[0].toUpperCase() + text.slice(1));
-  page.entryType = "video";
-  page.videoPath = res.videoPath;
-  await save(page);
-  openPage(page);
-}
-
-api.onTranscriptionPartial(({ text }) => (transcript = text));
-api.onTranscriptionFinal(({ text }) => {
-  if (text) transcript = text;
-  transcriptDone?.();
-  transcriptDone = null;
 });
 
 // ---------------------------------------------------------------- init

@@ -12,7 +12,7 @@
   <!-- writing screen -->
   <main id="page">
     <header class="meta chrome">
-      <span><span id="date"></span> <span id="saved" role="status"></span></span>
+      <span><span id="date"></span> <span id="saved" role="status"></span><span id="voiceStatus" role="status"></span></span>
       <span id="clock"></span>
     </header>
     <div id="tagLine" class="tag-line chrome">
@@ -40,7 +40,7 @@
   <!-- bottom bar while writing -->
   <nav id="writeBar" class="bar chrome">
     <div>
-      <button id="pagesBtn" class="soft">Past pages</button><button id="researchBtn" class="soft" aria-expanded="false">Research</button><button id="noteBtn" class="soft">Note</button><button id="copyTranscriptBtn" class="soft hidden">Copy transcript</button>
+      <button id="pagesBtn" class="soft">Past pages</button><button id="researchBtn" class="soft" aria-expanded="false">Research</button><button id="noteBtn" class="soft">Note</button><button class="mic soft" type="button"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button><button id="copyTranscriptBtn" class="soft hidden">Copy transcript</button>
     </div>
     <div id="timerPill" class="pill">
       <button id="shorterBtn" class="soft step" aria-label="Shorter session">−</button>
@@ -54,6 +54,7 @@
 
   <nav id="sessionBar" class="bar session chrome hidden">
     <span id="timeLeft"></span>
+    <button class="mic soft" type="button"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button>
     <button id="keepBtn">Turn off delete</button>
     <button id="finishBtn">Finish now</button>
   </nav>
@@ -102,7 +103,6 @@
 
   <div id="more" class="pop more hidden">
     <button id="fullscreenBtn"><span>Full screen</span><span class="sub">Nothing but the page</span></button>
-    <button id="videoBtn"><span>Record a video entry</span><span class="sub">Talk instead of typing</span></button>
     <button id="pdfBtn"><span>Save as PDF</span><span class="sub">A copy you can share or print</span></button>
     <button id="filesBtn"><span>Open my files</span><span class="sub">Your pages are plain files on this computer</span></button>
   </div>
@@ -118,18 +118,14 @@
     </div>
   </section>
 
-  <!-- video recorder -->
-  <div id="recorder" class="recorder hidden">
-    <video id="cameraPreview" autoplay muted playsinline></video>
-    <div class="recorder-nav">
-      <button id="recorderClose">Close</button>
-      <span id="recorderStatus">Camera ready</span>
-      <span><button id="recorderToggle">Start recording</button> <span id="recorderTimer">0:00</span></span>
-    </div>
+  <div id="voiceSetup" class="pop voice-setup hidden" role="dialog" aria-label="Set up talk to write">
+    <p>Talk to write needs a one-time download of about 200 MB. After that your voice is turned into text on this computer, offline. English only for now.</p>
+    <div><button id="voiceCancelBtn" class="soft">Not now</button><button id="voiceDownloadBtn" class="solid">Download</button></div>
   </div>
 
   <div id="toast" class="toast hidden" role="status"></div>
 
   <script src="app.js"></script>
+  <script src="voice.js"></script>
 </body>
 </html>

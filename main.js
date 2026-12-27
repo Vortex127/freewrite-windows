@@ -7,10 +7,11 @@ const path = require("path");
 const fs = require("fs");
 const os = require("os");
 const crypto = require("crypto");
-const { spawn } = require("child_process");
 const research = require("./research");
+const speech = require("./speech");
 
 research.register(ipcMain);
+speech.register(ipcMain);
 
 // ---------------------------------------------------------------- directories
 
@@ -164,108 +165,6 @@ function listEntries() {
   return { entries, documentsDir, videosDir };
 }
 
-// ---------------------------------------------------------------- transcription (Windows built-in)
-
-// A tiny C# helper compiled with the .NET Framework's csc.exe (built into Windows).
-// Uses System.Speech dictation — the classic built-in Windows speech recognition,
-// no extra dependencies. Reads live from the default mic and writes transcript
-// lines to stdout. On stdin "STOP" it finalises and exits.
-
-const TRANSCRIBER_CS = path.join(__dirname, "transcription", "Transcriber.cs");
-
-function findCsc() {
-  const windir = process.env.WINDIR || "C:\\Windows";
-  const candidates = [
-    path.join(windir, "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe"),
-    path.join(windir, "Microsoft.NET", "Framework", "v4.0.30319", "csc.exe"),
-  ];
-  for (const c of candidates) if (fs.existsSync(c)) return c;
-  return null;
-}
-
-function compileTranscriber() {
-  const csc = findCsc();
-  if (!csc) throw new Error("csc.exe not found — .NET Framework 4.x is required for transcription.");
-  const outDir = path.join(app.getPath("userData"), "bin");
-  ensureDir(outDir);
-  const outExe = path.join(outDir, "freewrite-transcriber.exe");
-
-  if (!fs.existsSync(outExe) || fs.statSync(outExe).mtimeMs < fs.statSync(TRANSCRIBER_CS).mtimeMs) {
-    // System.Speech.dll ships with the .NET Framework in the WPF subfolder
-    const speechLib = path.dirname(csc);
-    const { status, error } = require("child_process").spawnSync(csc, [
-      "/nologo",
-      "/target:exe",
-      "/platform:anycpu",
-      `/out:${outExe}`,
-      "/r:System.Speech.dll",
-      `/lib:${speechLib}\\WPF`,
-      TRANSCRIBER_CS,
-    ]);
-    if (status !== 0) {
-      throw new Error("Failed to compile transcriber: " + (error ? error.message : "csc returned " + status));
-    }
-  }
-  return outExe;
-}
-
-// Active transcription sessions: id -> child process
-const transcriptionSessions = new Map();
-
-function startTranscription(sessionId) {
-  try {
-    const exe = compileTranscriber();
-    const child = spawn(exe, [], { windowsHide: true });
-    let partial = "";
-    let final = "";
-
-    child.stdout.on("data", (buf) => {
-      partial += buf.toString("utf8");
-      const win = BrowserWindow.getAllWindows()[0];
-      if (win) {
-        win.webContents.send("transcription:partial", { sessionId, text: partial });
-      }
-    });
-    child.stderr.on("data", (buf) => {
-      console.error("transcriber:", buf.toString("utf8"));
-    });
-    child.on("exit", (code) => {
-      final = partial;
-      partial = "";
-      transcriptionSessions.delete(sessionId);
-      const win = BrowserWindow.getAllWindows()[0];
-      if (win) {
-        win.webContents.send("transcription:final", { sessionId, text: final, code });
-      }
-    });
-
-    transcriptionSessions.set(sessionId, child);
-    return { ok: true, sessionId };
-  } catch (err) {
-    console.error("transcription start failed:", err);
-    return { ok: false, error: String(err && err.message ? err.message : err) };
-  }
-}
-
-function stopTranscription(sessionId) {
-  const child = transcriptionSessions.get(sessionId);
-  if (!child) return { ok: false, error: "no session" };
-  try {
-    child.stdin.write("STOP\n");
-  } catch {
-    child.kill();
-  }
-  // hard-stop safety net — dictation should end promptly after STOP
-  setTimeout(() => {
-    if (transcriptionSessions.has(sessionId)) {
-      try {
-        child.kill();
-      } catch {}
-    }
-  }, 3000);
-  return { ok: true };
-}
-
 // ---------------------------------------------------------------- PDF export
 
 async function exportEntryAsPDF(base, suggestedTitle) {
@@ -381,34 +280,6 @@ function moveEntry(base, from, to) {
 ipcMain.handle("entries:trash", (_e, base) => moveEntry(base, documentsDir, trashDir));
 ipcMain.handle("entries:restore", (_e, base) => moveEntry(base, trashDir, documentsDir));
 
-ipcMain.handle("video:prepareDir", (_e, entryBase) => {
-  // entryBase like "[uuid]-[ts]" (no ext). returns dir to write video+thumbnail+transcript
-  const safe = path.basename(entryBase);
-  const dir = path.join(videosDir, safe);
-  ensureDir(dir);
-  return { ok: true, dir };
-});
-
-ipcMain.handle("video:saveFromBuffer", (_e, { dir, ext, buffer }) => {
-  try {
-    const base = path.basename(dir);
-    const finalPath = path.join(dir, base + ext);
-    fs.writeFileSync(finalPath, Buffer.from(buffer));
-    return { ok: true, videoPath: finalPath };
-  } catch (err) {
-    return { ok: false, error: String(err) };
-  }
-});
-
-ipcMain.handle("video:saveTranscript", (_e, { dir, transcript }) => {
-  try {
-    fs.writeFileSync(path.join(dir, "transcript.md"), transcript, "utf8");
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: String(err) };
-  }
-});
-
 ipcMain.handle("video:loadTranscript", (_e, videoPath) => {
   try {
     const dir = path.dirname(videoPath);
@@ -417,9 +288,6 @@ ipcMain.handle("video:loadTranscript", (_e, videoPath) => {
     return { transcript: null };
   }
 });
-
-ipcMain.handle("transcription:start", (_e, sessionId) => startTranscription(sessionId));
-ipcMain.handle("transcription:stop", (_e, sessionId) => stopTranscription(sessionId));
 
 ipcMain.handle("pdf:export", async (_e, { base, title }) => {
   return exportEntryAsPDF(base, title);
@@ -453,12 +321,4 @@ app.whenReady().then(() => {
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
-});
-
-app.on("before-quit", () => {
-  for (const child of transcriptionSessions.values()) {
-    try {
-      child.kill();
-    } catch {}
-  }
 });

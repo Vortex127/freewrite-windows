@@ -17,18 +17,17 @@ contextBridge.exposeInMainWorld("freewrite", {
   researchClose: () => ipcRenderer.invoke("research:close"),
   onResearchState: (cb) => ipcRenderer.on("research:state", (_e, payload) => cb(payload)),
 
-  // video
-  prepareVideoDir: (entryBase) => ipcRenderer.invoke("video:prepareDir", entryBase),
-  saveVideoFromBuffer: (dir, ext, buffer) => ipcRenderer.invoke("video:saveFromBuffer", { dir, ext, buffer }),
-  saveThumbnail: (dir, dataUrl) => ipcRenderer.invoke("video:saveThumbnail", { dir, dataUrl }),
-  saveTranscript: (dir, transcript) => ipcRenderer.invoke("video:saveTranscript", { dir, transcript }),
+  // video entries made with earlier versions can still be played
   loadTranscript: (videoPath) => ipcRenderer.invoke("video:loadTranscript", videoPath),
 
-  // transcription (windows built-in dictation)
-  startTranscription: (sessionId) => ipcRenderer.invoke("transcription:start", sessionId),
-  stopTranscription: (sessionId) => ipcRenderer.invoke("transcription:stop", sessionId),
-  onTranscriptionPartial: (cb) => ipcRenderer.on("transcription:partial", (_e, payload) => cb(payload)),
-  onTranscriptionFinal: (cb) => ipcRenderer.on("transcription:final", (_e, payload) => cb(payload)),
+  // talk to write
+  speechInstalled: () => ipcRenderer.invoke("speech:installed"),
+  speechInstall: () => ipcRenderer.invoke("speech:install"),
+  speechCancelInstall: () => ipcRenderer.invoke("speech:cancelInstall"),
+  speechStart: () => ipcRenderer.invoke("speech:start"),
+  speechAudio: (samples) => ipcRenderer.send("speech:audio", samples),
+  speechStop: () => ipcRenderer.invoke("speech:stop"),
+  onSpeechEvent: (cb) => ipcRenderer.on("speech:event", (_e, payload) => cb(payload)),
 
   // misc
   exportPDF: (base, title) => ipcRenderer.invoke("pdf:export", { base, title }),

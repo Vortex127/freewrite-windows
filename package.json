@@ -21,15 +21,20 @@
       "main.js",
       "preload.js",
       "research.js",
-      "transcription/**",
+      "speech.js",
+      "speech-worker.js",
       "renderer/**",
       "assets/icon.png"
+    ],
+    "asarUnpack": [
+      "node_modules/sherpa-onnx-*/**"
     ],
     "win": {
       "icon": "assets/icon.ico"
     }
   },
   "dependencies": {
-    "@mozilla/readability": "^0.6.0"
+    "@mozilla/readability": "^0.6.0",
+    "sherpa-onnx-node": "^2.0.4"
   }
 }

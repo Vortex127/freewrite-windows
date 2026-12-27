@@ -204,12 +204,21 @@ body.quiet .halo { opacity: 0.4; }
 .empty { color: var(--soft); }
 #pageGone { display: flex; align-items: center; gap: 8px; }
 
-/* ------------------------------------------------ recorder + toast */
-.recorder { position: fixed; inset: 0; background: #000; z-index: 50; color: #fff; }
-#cameraPreview { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.recorder-nav { position: absolute; left: 0; right: 0; bottom: 0; height: 72px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
-#recorderToggle.recording { color: rgb(255,80,80); }
-#recorderTimer { font-variant-numeric: tabular-nums; }
+/* ------------------------------------------------ talk to write */
+.mic { width: 44px; padding: 0; vertical-align: top; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; }
+.mic.busy { opacity: 0.55; }
+.mic.on, .mic.on:hover { background: var(--ink) !important; color: var(--bg); box-shadow: 0 0 0 calc(var(--level, 0) * 6px) color-mix(in srgb, var(--ink) 18%, transparent); transition: box-shadow 100ms linear; }
+.mic.on { transform: scale(0.86); }
+#voiceStatus { margin-left: 12px; }
+.voice-setup { left: 20px; right: auto; width: min(320px, 100% - 40px); padding: 14px 16px; transform-origin: bottom left; }
+.voice-setup p { margin: 0 0 10px; line-height: 1.5; }
+.voice-setup div { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 900px) {
+  body.researching .bar { padding-left: 6px; padding-right: 64px; gap: 0; }
+  body.researching .bar button:not(.mic) { padding: 0 6px; }
+}
+
+/* ------------------------------------------------ toast */
 .toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 60; max-width: 420px; padding: 10px 16px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 8px 30px rgba(0,0,0,0.18); }
 
 @media (hover: none) { .note .tool, .row .del, .tag .x { opacity: 1; } }
