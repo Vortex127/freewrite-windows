@@ -66,8 +66,13 @@ body.quiet *::-webkit-scrollbar-thumb { background-color: transparent; }
 .chrome { transition: opacity 240ms var(--ease); }
 /* the page, bars and research pane move as one */
 :root { --slide: 240ms cubic-bezier(0.32, 0.72, 0, 1); }
-#page { transition: right var(--slide); }
-.bar.chrome { transition: opacity 240ms var(--ease), right var(--slide); }
+#page { transition: right var(--slide), opacity 120ms ease; }
+#pages { transition: opacity 120ms ease; }
+/* the screen you arrive on fades in; the one you leave just goes */
+@starting-style { #page, #pages { opacity: 0; } }
+.bar.chrome { transition: opacity 160ms var(--ease), display 160ms allow-discrete, right var(--slide); }
+.bar.chrome.hidden { opacity: 0; pointer-events: none; }
+@starting-style { .bar.chrome { opacity: 0; } }
 #titleInput, #tagLine { transition: opacity 240ms var(--ease), visibility 240ms; }
 #titleInput.away, #tagLine.away { opacity: 0; visibility: hidden; }
 /* once there is writing, empty prompts only show when you go to them */
@@ -137,10 +142,13 @@ body.typer.researching #sheet { width: calc(var(--roller) - 56px); }
 .pill { display: flex; border: 1px solid var(--line); border-radius: 24px; padding: 2px; grid-column: 2; }
 .pill button { border-radius: 22px; }
 .pill .step { width: 44px; padding: 0; font-size: 18px; }
-.pill .start { font-weight: 700; font-variant-numeric: tabular-nums; }
+.pill .start { min-width: 12em; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* fixed widths, so a changing label doesn't push its neighbours */
+#keepBtn { min-width: 9.5em; border: 1px solid transparent; }
+#keepBtn[aria-pressed="true"] { border-color: var(--line); color: var(--ink); }
 body.researching #timerPill { display: none; }
 .bar.session { display: flex; justify-content: center; gap: 12px; color: var(--soft); padding: 0; font-variant-numeric: tabular-nums; }
-.progress { position: fixed; left: 0; top: 0; height: 3px; background: var(--soft); z-index: 5; }
+.progress { position: fixed; left: 0; top: 0; height: 3px; background: var(--soft); z-index: 5; transition: width 1s linear; }
 .done { position: absolute; left: 0; right: 0; bottom: 0; height: 88px; display: flex; align-items: center; justify-content: center; gap: 12px; border-top: 1px solid var(--line); background: var(--bg); }
 #doneText { font-size: 16px; margin-right: 12px; }
 .done button { border-radius: 22px; }
@@ -178,7 +186,7 @@ body.researching #timerPill { display: none; }
 #researchFoot { display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); }
 
 /* ------------------------------------------------ circle + popovers */
-.halo { position: fixed; right: calc(var(--pane) + 18px); bottom: 14px; width: 44px; height: 44px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; z-index: 4; transition: opacity 240ms var(--ease), right var(--slide); }
+.halo { position: fixed; right: calc(var(--pane) + 18px); bottom: 14px; width: 44px; height: 44px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; z-index: 4; transition: opacity 240ms var(--ease), right var(--slide), transform 140ms var(--ease); }
 body.quiet .halo { opacity: 0.4; }
 .ring { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--ring-line); background: var(--glass); box-shadow: 0 2px 8px rgba(0,0,0,0.08); backdrop-filter: blur(8px); transition: transform 160ms var(--ease); }
 .halo:hover .ring, .halo[aria-expanded="true"] .ring { transform: scale(1.1); }
@@ -233,11 +241,31 @@ body.quiet .halo { opacity: 0.4; }
   body.researching .bar button:not(.mic) { padding: 0 6px; }
 }
 
+/* ------------------------------------------------ feedback */
+@media (hover: hover) and (pointer: fine) { button.solid:hover { opacity: 0.9; } }
+.mic.on:active { transform: scale(0.82); }
+/* wide rows darken when pressed; shrinking them looks like a wobble */
+.more button:active, #findResults button:active, .row .open:active { transform: none; background: rgba(128,128,128,0.16) !important; }
+.row { transition: opacity 150ms ease; }
+.row.leaving { opacity: 0; pointer-events: none; }
+/* messages rise in and fade out */
+.toast, .note-gone, #pageGone { transition: opacity 160ms var(--ease), translate 160ms var(--ease), display 160ms allow-discrete; }
+.toast.hidden, .note-gone.hidden, #pageGone.hidden { opacity: 0; translate: 0 6px; pointer-events: none; transition-duration: 120ms; }
+@starting-style { .toast, .note-gone, #pageGone { opacity: 0; translate: 0 6px; } }
+/* the session and finished bars arrive the same way */
+.done { transition: opacity 200ms ease-out, translate 200ms ease-out; }
+@starting-style { .done { opacity: 0; translate: 0 8px; } }
+.mic.on { transition: box-shadow 100ms linear, transform 140ms var(--ease); }
+
 /* ------------------------------------------------ toast */
 .toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 60; max-width: 420px; padding: 10px 16px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 8px 30px rgba(0,0,0,0.18); }
 
 @media (hover: none) { .note .tool, .row .del, .tag .x { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  button, .ring, .knob, .note, .note .tool, .note.leaving, .hint, .pop, .research, #page, .bar.chrome, .halo { transition: none; }
+  button, .ring, .knob, .note, .note .tool, .note.leaving, .hint, .pop, .research, #page, .bar.chrome, .halo, .progress, .mic.on { transition: none; }
+  /* fades stay, movement goes */
+  .toast, .note-gone, #pageGone { transition: opacity 160ms ease, display 160ms allow-discrete; translate: none !important; }
+  .done { transition: opacity 200ms ease; translate: none !important; }
+  .row { transition: opacity 150ms ease; }
   .note.arriving { animation: none; }
 }

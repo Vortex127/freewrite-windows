@@ -232,9 +232,29 @@ function followPaper({ glide = false } = {}) {
 }
 
 let audio;
-function clack(key) {
+// opened ahead of the first key, so that key isn't silent or late
+function readySound() {
   audio = audio || new AudioContext();
   audio.resume();
+}
+
+// the dull tap of a key that won't move
+function thud() {
+  readySound();
+  const t = audio.currentTime;
+  const tone = audio.createOscillator();
+  const gain = audio.createGain();
+  tone.frequency.value = 110;
+  gain.gain.setValueAtTime(0.25, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+  tone.connect(gain).connect(audio.destination);
+  tone.start(t);
+  tone.stop(t + 0.09);
+}
+
+function clack(key, lineHasText) {
+  readySound();
+  const loud = 0.85 + Math.random() * 0.3; // no two strikes alike
   const t = audio.currentTime;
   const burst = (freq, len, vol) => {
     const buf = audio.createBuffer(1, Math.ceil(audio.sampleRate * len), audio.sampleRate);
@@ -247,14 +267,14 @@ function clack(key) {
     band.type = "bandpass";
     band.frequency.value = freq;
     band.Q.value = 0.8;
-    gain.gain.value = vol;
+    gain.gain.value = vol * loud;
     src.connect(band).connect(gain).connect(audio.destination);
     src.start(t);
   };
   if (key === " ") return burst(500, 0.09, 0.7);
   burst(2400 + Math.random() * 1200, 0.045, 0.6);
   burst(180, 0.06, 0.8);
-  if (key === "Enter") {
+  if (key === "Enter" && lineHasText) {
     const bell = audio.createOscillator();
     const gain = audio.createGain();
     bell.frequency.value = 2100;
@@ -268,7 +288,10 @@ function clack(key) {
 
 editor.addEventListener("keydown", (e) => {
   if (settings.font !== "Typewriter" || !settings.sound || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key.length === 1 || e.key === "Enter" || e.key === "Backspace") clack(e.key);
+  if (e.repeat && e.key !== "Backspace") return; // a held key strikes once
+  if (deleteOff() && (e.key === "Backspace" || e.key === "Delete")) return; // the blocked tap has its own sound
+  const line = editor.value.slice(0, editor.selectionStart).split("\n").pop();
+  if (e.key.length === 1 || e.key === "Enter" || e.key === "Backspace") clack(e.key, !!line.trim());
 });
 
 // "Turn off delete": during a session nothing already written can be removed or replaced
@@ -276,8 +299,20 @@ const deleteOff = () => screen === "session" && session.keep;
 editor.addEventListener("beforeinput", (e) => {
   if (!deleteOff()) return;
   const replacing = editor.selectionStart !== editor.selectionEnd;
-  if (e.inputType.startsWith("delete") || e.inputType.startsWith("history") || replacing) e.preventDefault();
+  if (e.inputType.startsWith("delete") || e.inputType.startsWith("history") || replacing) {
+    e.preventDefault();
+    refuse();
+  }
 });
+
+// show why nothing happened: the button that turned deleting off gives one small pulse
+let pulse;
+function refuse() {
+  if (pulse?.playState === "running") return;
+  document.body.classList.remove("quiet");
+  pulse = $("keepBtn").animate(calmMotion.matches ? [{ borderColor: "var(--ink)" }, { borderColor: "var(--line)" }] : [{ transform: "scale(1)" }, { transform: "scale(1.06)" }, { transform: "scale(1)" }], { duration: 200, easing: "ease-out" });
+  if (settings.font === "Typewriter" && settings.sound) thud();
+}
 editor.addEventListener("dragstart", (e) => deleteOff() && e.preventDefault());
 
 document.addEventListener("mousemove", () => document.body.classList.remove("quiet"));
@@ -578,7 +613,7 @@ function renderPages() {
         el("span", { className: "sub", textContent: shortWhen(p) + (tags ? " · " + tags : "") }),
         el("span", { className: "title", textContent: titleOf(p) })
       );
-      const del = el("button", { className: "del", textContent: "Delete", onclick: () => deletePage(p) });
+      const del = el("button", { className: "del", textContent: "Delete", onclick: (e) => deletePage(p, e.target.closest(".row")) });
       del.setAttribute("aria-label", "Delete page from " + shortWhen(p));
       return el("div", { className: "row" }, open, del);
     })
@@ -590,12 +625,14 @@ function renderPages() {
 }
 
 // Deleted pages are moved to a .trash folder, never erased.
-async function deletePage(page) {
+async function deletePage(page, row) {
   const res = await api.trashEntry(page.id);
   if (!res.ok) return toast("Couldn't delete: " + res.error);
   pages = pages.filter((p) => p !== page);
   lastPage = page;
   if (current === page) current = null;
+  row.classList.add("leaving");
+  await new Promise((done) => setTimeout(done, 150));
   renderPages();
 }
 $("undoPageBtn").onclick = async () => {
@@ -616,6 +653,8 @@ $("todayBtn").onclick = () => openToday();
 
 function renderMinutes() {
   $("startBtn").textContent = `Write for ${settings.minutes} minutes`;
+  $("shorterBtn").disabled = settings.minutes <= 5;
+  $("longerBtn").disabled = settings.minutes >= 45;
 }
 function setMinutes(m) {
   settings.minutes = Math.min(45, Math.max(5, m));
@@ -639,6 +678,7 @@ function renderSession() {
   $("timeLeft").textContent = clock(left) + " left";
   $("progress").style.width = 100 * (1 - left / session.total) + "%";
   $("keepBtn").textContent = session.keep ? "Delete is off" : "Turn off delete";
+  $("keepBtn").setAttribute("aria-pressed", session.keep);
   if (!left) finishSession();
 }
 
@@ -691,6 +731,7 @@ function applyLook() {
   $("soundBtn").classList.toggle("hidden", settings.font !== "Typewriter");
   $("soundBtn").textContent = settings.sound ? "Typing sounds: on" : "Typing sounds: off";
   $("themeBtn").textContent = settings.colorScheme === "dark" ? "Use light theme" : "Use dark theme";
+  if (settings.font === "Typewriter" && settings.sound) readySound();
 }
 
 function changeLook(key, value) {
