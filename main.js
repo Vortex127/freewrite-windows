@@ -77,9 +77,13 @@ const metaPath = (base) => path.join(metaDir, base + ".json");
 function readMeta(base) {
   try {
     const m = JSON.parse(fs.readFileSync(metaPath(base), "utf8"));
-    return { tags: Array.isArray(m.tags) ? m.tags : [], notes: Array.isArray(m.notes) ? m.notes : [] };
+    return {
+      title: typeof m.title === "string" ? m.title : "",
+      tags: Array.isArray(m.tags) ? m.tags : [],
+      notes: Array.isArray(m.notes) ? m.notes : [],
+    };
   } catch {
-    return { tags: [], notes: [] };
+    return { title: "", tags: [], notes: [] };
   }
 }
 
@@ -168,10 +172,12 @@ function listEntries() {
 // ---------------------------------------------------------------- PDF export
 
 async function exportEntryAsPDF(base, suggestedTitle) {
-  const content = readTextFile(path.join(documentsDir, path.basename(base) + ".md"))?.replace(/^\n+/, "");
+  let content = readTextFile(path.join(documentsDir, path.basename(base) + ".md"))?.replace(/^\n+/, "");
   if (content == null) {
     return { ok: false, error: "entry not found" };
   }
+  const { title } = readMeta(path.basename(base));
+  if (title) content = title + "\n\n" + content;
 
   const { canceled, filePath } = await dialog.showSaveDialog(BrowserWindow.getAllWindows()[0], {
     title: "Export as PDF",
@@ -242,7 +248,7 @@ ipcMain.handle("entries:save", (_e, { base, content, meta }) => {
   try {
     ensureDir(documentsDir);
     writeFileSafe(path.join(documentsDir, base + ".md"), content);
-    if (meta.tags.length || meta.notes.length) {
+    if (meta.title || meta.tags.length || meta.notes.length) {
       ensureDir(metaDir);
       writeFileSafe(metaPath(base), JSON.stringify(meta, null, 2));
     } else {

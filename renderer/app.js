@@ -52,7 +52,7 @@ function shortWhen(p) {
   if (d.toDateString() === y.toDateString()) return "Yesterday";
   return d.getFullYear() === new Date().getFullYear() ? longDate(d) : `${longDate(d)} ${d.getFullYear()}`;
 }
-const hasSomething = (p) => p.entryType === "video" || p.content.trim() || p.tags.length || p.notes.length;
+const hasSomething = (p) => p.entryType === "video" || p.content.trim() || p.title || p.tags.length || p.notes.length;
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -76,7 +76,7 @@ const fromFile = (c) => c.replace(/^\n+/, "");
 async function save(page = current) {
   if (!page) return;
   const content = page.entryType === "video" ? "Video Entry" : page.content ? "\n\n" + page.content : "";
-  const res = await api.saveEntry(page.id, content, { tags: page.tags, notes: page.notes });
+  const res = await api.saveEntry(page.id, content, { title: page.title, tags: page.tags, notes: page.notes });
   if (page === current) $("saved").textContent = res.ok ? "Saved" : "Not saved";
   if (!res.ok) toast("Couldn't save: " + res.error);
 }
@@ -85,7 +85,7 @@ async function save(page = current) {
 async function blankPage() {
   const id = await api.newEntry();
   const ts = id.match(/\[(\d{4}(?:-\d{2}){5})\]/)[1];
-  const page = { id, ts, content: "", tags: [], notes: [], entryType: "text", videoPath: null };
+  const page = { id, ts, content: "", title: "", tags: [], notes: [], entryType: "text", videoPath: null };
   pages.unshift(page);
   return page;
 }
@@ -116,6 +116,7 @@ function openPage(page) {
     $("videoPlayer").removeAttribute("src");
   }
   editor.value = page.content;
+  $("titleInput").value = page.title;
   $("saved").textContent = page.content ? "Saved" : "";
   showScreen("write");
   renderTags();
@@ -157,6 +158,8 @@ function showScreen(next) {
   $("progress").classList.toggle("hidden", next !== "session");
   $("halo").classList.toggle("hidden", next !== "write");
   $("tagLine").classList.toggle("hidden", next === "session");
+  // during a session only a title that's already there stays, out of the way of the writing
+  $("titleInput").classList.toggle("hidden", next === "session" && !current.title);
   renderResearch();
   renderDate();
   if (next === "pages") renderPages();
@@ -282,6 +285,19 @@ document.addEventListener("keydown", (e) => {
 });
 document.addEventListener("focusin", (e) => {
   if (e.target.closest(".chrome")) document.body.classList.remove("quiet");
+});
+
+// ---------------------------------------------------------------- title
+
+$("titleInput").addEventListener("input", (e) => {
+  current.title = e.target.value;
+  save();
+});
+$("titleInput").addEventListener("keydown", (e) => {
+  if ((e.key === "Enter" || e.key === "ArrowDown") && !e.isComposing) {
+    e.preventDefault();
+    editor.focus();
+  }
 });
 
 // ---------------------------------------------------------------- tags
@@ -458,9 +474,9 @@ window.addEventListener("resize", () => {
 
 // ---------------------------------------------------------------- past pages
 
-const searchText = (p) => [p.content, ...p.notes.map((n) => n.text), ...p.tags.map((t) => "#" + t)].join(" ");
+const searchText = (p) => [p.title, p.content, ...p.notes.map((n) => n.text), ...p.tags.map((t) => "#" + t)].join(" ");
 const titleOf = (p) =>
-  p.entryType === "video" ? "Video entry" : oneLine(p.content).slice(0, 80) || oneLine(p.notes.map((n) => n.text).join(" ")).slice(0, 80) || "A new page";
+  p.title ? p.title : p.entryType === "video" ? "Video entry" : oneLine(p.content).slice(0, 80) || oneLine(p.notes.map((n) => n.text).join(" ")).slice(0, 80) || "A new page";
 
 function renderPages() {
   const kept = pages.filter(hasSomething);
@@ -628,7 +644,7 @@ $("pdfBtn").onclick = async () => {
   setPanel(null);
   if (!hasSomething(current)) return toast("Write something first, then save it as PDF.");
   await save();
-  const words = oneLine(current.content).toLowerCase().match(/[\p{L}\p{N}']+/gu) || [];
+  const words = oneLine(current.title || current.content).toLowerCase().match(/[\p{L}\p{N}']+/gu) || [];
   const res = await api.exportPDF(current.id, words.slice(0, 4).join("-") || "freewrite");
   if (!res.ok && !res.canceled) toast("Couldn't save the PDF: " + res.error);
 };
@@ -647,9 +663,11 @@ function findMatches(query) {
     const line = p.content.split("\n").find(hit);
     const noteHit = p.notes.find((n) => hit(n.text));
     const tagHit = p.tags.find(hit);
+    const titleHit = p.title && hit(p.title);
     if (line) found.push({ page: p, where: shortWhen(p), text: oneLine(line).slice(0, 90) });
     else if (noteHit) found.push({ page: p, where: shortWhen(p) + " · note", text: oneLine(noteHit.text).slice(0, 90) });
     else if (tagHit) found.push({ page: p, where: shortWhen(p) + " · #" + tagHit, text: titleOf(p) });
+    else if (titleHit) found.push({ page: p, where: shortWhen(p), text: p.title });
   }
   return found;
 }
@@ -791,6 +809,7 @@ async function loadPages() {
     id: e.id,
     ts: e.ts,
     content: e.entryType === "video" ? "" : fromFile(e.content),
+    title: e.title,
     tags: e.tags,
     notes: e.notes,
     entryType: e.entryType,
