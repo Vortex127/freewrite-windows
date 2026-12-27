@@ -200,7 +200,10 @@ const calmMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 function followPaper({ glide = false } = {}) {
   if (settings.font !== "Typewriter") return;
   const area = $("sheetArea");
-  if (editor.selectionStart === editor.value.length) area.scrollTop = area.scrollHeight;
+  const atEnd = editor.selectionStart === editor.value.length;
+  // measured from the paper itself, so a glide still in progress can't skew it
+  if (atEnd) area.scrollTop = $("sheet").offsetHeight - area.clientHeight;
+  const editingAbove = !atEnd && $("sheet").offsetHeight > area.clientHeight;
   const height = editor.offsetHeight;
   const grew = height - paperHeight;
   paperHeight = height;
@@ -208,7 +211,7 @@ function followPaper({ glide = false } = {}) {
   // The knob ridges repeat every 5px: a step under half of that reads as turning, not flickering.
   knobTurn -= 2 * Math.sign(grew);
   document.querySelectorAll(".knob").forEach((k) => (k.style.backgroundPosition = `0 ${knobTurn}px`));
-  if (calmMotion.matches) return;
+  if (calmMotion.matches || editingAbove) return; // don't slide the page under someone editing higher up
   // a large paste or deletion moves no further than a few lines
   const from = Math.max(-96, Math.min(96, grew));
   $("sheet").animate([{ transform: `translateY(${from}px)` }, { transform: "none" }], {
