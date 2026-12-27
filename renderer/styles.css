@@ -64,6 +64,18 @@ input::placeholder, textarea::placeholder { color: var(--soft); }
 body.quiet *::-webkit-scrollbar-thumb { background-color: transparent; }
 
 .chrome { transition: opacity 240ms var(--ease); }
+/* the page, bars and research pane move as one */
+:root { --slide: 240ms cubic-bezier(0.32, 0.72, 0, 1); }
+#page { transition: right var(--slide); }
+.bar.chrome { transition: opacity 240ms var(--ease), right var(--slide); }
+#titleInput, #tagLine { transition: opacity 240ms var(--ease), visibility 240ms; }
+#titleInput.away, #tagLine.away { opacity: 0; visibility: hidden; }
+/* once there is writing, empty prompts only show when you go to them */
+body.writing #titleInput:placeholder-shown:not(:hover):not(:focus) { opacity: 0; }
+body.writing #tagLine:not(:hover):not(:focus-within) #tagInput:placeholder-shown { opacity: 0; }
+#tagInput { transition: opacity 160ms ease; }
+body.popping .hint { opacity: 0 !important; }
+#sheetArea.clipped { mask-image: linear-gradient(to bottom, transparent, #000 56px); }
 body.quiet .chrome { opacity: 0; }
 
 /* ------------------------------------------------ writing page */
@@ -140,6 +152,9 @@ body.researching #timerPill { display: none; }
 /* ------------------------------------------------ sticky notes */
 .note { position: fixed; width: 156px; padding: 14px 14px 8px; border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.10); z-index: 2; cursor: grab; touch-action: none; transition: transform 140ms var(--ease), box-shadow 140ms ease, background-color 140ms ease; }
 .note.held { z-index: 6; cursor: grabbing; user-select: none; box-shadow: 0 16px 32px rgba(0,0,0,0.18); transform: scale(1.03); }
+.note.arriving { animation: note-in 220ms var(--ease); }
+@keyframes note-in { from { opacity: 0; transform: scale(0.94) translateY(6px); } }
+.note.leaving { opacity: 0; transform: scale(0.94); pointer-events: none; transition: opacity 150ms ease, transform 150ms var(--ease); }
 .note:focus-visible { outline: 2px solid #767676; outline-offset: 2px; }
 .note textarea { display: block; width: 100%; height: 92px; padding: 0 16px 0 0; border: 0; outline: none; resize: none; background: transparent; color: var(--ink); font: inherit; line-height: 1.5; cursor: inherit; }
 .note .tool { opacity: 0; transition: opacity 140ms ease; }
@@ -152,8 +167,9 @@ body.researching #timerPill { display: none; }
 .note-gone { position: absolute; left: 20px; bottom: 76px; display: flex; align-items: center; gap: 8px; color: var(--soft); z-index: 3; }
 
 /* ------------------------------------------------ research pane */
-.research { position: fixed; top: 0; right: 0; bottom: 0; width: var(--pane); border-left: 1px solid var(--line); background: var(--card); display: flex; flex-direction: column; animation: slide-in 240ms cubic-bezier(0.32, 0.72, 0, 1); }
-@keyframes slide-in { from { transform: translateX(100%); } }
+.research { position: fixed; top: 0; right: 0; bottom: 0; width: min(400px, 45vw); border-left: 1px solid var(--line); background: var(--card); display: flex; flex-direction: column; transition: transform var(--slide), display 240ms allow-discrete; }
+.research.hidden { transform: translateX(100%); }
+@starting-style { .research { transform: translateX(100%); } }
 #researchForm { display: flex; gap: 6px; padding: 12px; border-bottom: 1px solid var(--line); }
 #researchForm button { padding: 0 10px; }
 #address { flex: 1; min-width: 0; }
@@ -162,20 +178,17 @@ body.researching #timerPill { display: none; }
 #researchFoot { display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); }
 
 /* ------------------------------------------------ circle + popovers */
-.halo { position: fixed; right: calc(var(--pane) + 18px); bottom: 14px; width: 44px; height: 44px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; z-index: 4; transition: opacity 240ms var(--ease); }
+.halo { position: fixed; right: calc(var(--pane) + 18px); bottom: 14px; width: 44px; height: 44px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; z-index: 4; transition: opacity 240ms var(--ease), right var(--slide); }
 body.quiet .halo { opacity: 0.4; }
 .ring { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--ring-line); background: var(--glass); box-shadow: 0 2px 8px rgba(0,0,0,0.08); backdrop-filter: blur(8px); transition: transform 160ms var(--ease); }
 .halo:hover .ring, .halo[aria-expanded="true"] .ring { transform: scale(1.1); }
-#ringArc { position: absolute; left: 4px; top: 4px; }
-#ringArc.busy { animation: spin 1s linear infinite; }
-#ringArc.busy circle { stroke-dasharray: 22 63; }
-@keyframes spin { to { transform: rotate(360deg); } }
 .hint { position: absolute; right: 0; bottom: 48px; white-space: nowrap; padding: 6px 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); font-size: 13px; opacity: 0; pointer-events: none; transition: opacity 160ms ease; }
 .hint.show, .halo:hover .hint, .halo:focus-visible .hint { opacity: 1; }
 .halo[aria-expanded="true"] .hint { opacity: 0; }
 
-.pop { position: fixed; right: calc(var(--pane) + 20px); bottom: 76px; z-index: 10; background: var(--card); box-shadow: 0 10px 34px rgba(0,0,0,0.18); border-radius: 14px; transform-origin: bottom right; animation: pop-in 160ms var(--ease); }
-@keyframes pop-in { from { opacity: 0; transform: scale(0.96); } }
+.pop { position: fixed; right: calc(var(--pane) + 20px); bottom: 76px; z-index: 10; background: var(--card); box-shadow: 0 10px 34px rgba(0,0,0,0.18); border-radius: 14px; transform-origin: bottom right; transition: opacity 140ms var(--ease), transform 140ms var(--ease), display 140ms allow-discrete; }
+.pop.hidden { opacity: 0; transform: scale(0.96); pointer-events: none; }
+@starting-style { .pop { opacity: 0; transform: scale(0.96); } }
 .finder { width: 300px; padding: 10px; bottom: 68px; right: calc(var(--pane) + 18px); border-radius: 16px; }
 #findInput { width: 100%; }
 #findResults { max-height: 220px; overflow: auto; overscroll-behavior: contain; margin-top: 4px; }
@@ -225,6 +238,6 @@ body.quiet .halo { opacity: 0.4; }
 
 @media (hover: none) { .note .tool, .row .del, .tag .x { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  button, .ring, .knob, .note, .note .tool, .hint { transition: none; }
-  .pop, .research, #ringArc.busy { animation: none; }
+  button, .ring, .knob, .note, .note .tool, .note.leaving, .hint, .pop, .research, #page, .bar.chrome, .halo { transition: none; }
+  .note.arriving { animation: none; }
 }

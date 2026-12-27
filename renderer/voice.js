@@ -127,6 +127,7 @@ function addSpoken(text, settled) {
     const follow = editor.selectionStart === end && editor.selectionEnd === end;
     editor.setRangeText(piece, at, end, follow ? "end" : "preserve");
     page.content = editor.value;
+    markWriting();
     followPaper({ glide: true });
     if (document.activeElement !== editor) editor.scrollTop = editor.scrollHeight;
   } else {

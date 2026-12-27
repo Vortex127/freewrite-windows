@@ -28,7 +28,6 @@ let session = null; // {total, left, startWords, keep}
 let lastNote = null; // removed note, for undo
 let lastPage = null; // deleted page, for undo
 let tagFilter = null;
-let findState = "idle"; // idle | working | ready
 
 // ---------------------------------------------------------------- helpers
 
@@ -73,8 +72,11 @@ function toast(message) {
 // Files keep the mac app's two leading blank lines; the editor doesn't show them.
 const fromFile = (c) => c.replace(/^\n+/, "");
 
+const markWriting = () => document.body.classList.toggle("writing", !!current?.content.trim());
+
 async function save(page = current) {
   if (!page) return;
+  markWriting();
   const content = page.entryType === "video" ? "Video Entry" : page.content ? "\n\n" + page.content : "";
   const res = await api.saveEntry(page.id, content, { title: page.title, tags: page.tags, notes: page.notes });
   if (page === current) $("saved").textContent = res.ok ? "Saved" : "Not saved";
@@ -117,6 +119,7 @@ function openPage(page) {
   }
   editor.value = page.content;
   $("titleInput").value = page.title;
+  markWriting();
   $("saved").textContent = page.content ? "Saved" : "";
   showScreen("write");
   renderTags();
@@ -157,9 +160,9 @@ function showScreen(next) {
   $("doneBar").classList.toggle("hidden", next !== "done");
   $("progress").classList.toggle("hidden", next !== "session");
   $("halo").classList.toggle("hidden", next !== "write");
-  $("tagLine").classList.toggle("hidden", next === "session");
-  // during a session only a title that's already there stays, out of the way of the writing
-  $("titleInput").classList.toggle("hidden", next === "session" && !current.title);
+  // faded, not removed, so the writing doesn't jump
+  $("tagLine").classList.toggle("away", next === "session");
+  $("titleInput").classList.toggle("away", next === "session");
   renderResearch();
   renderDate();
   if (next === "pages") renderPages();
@@ -171,8 +174,6 @@ function showScreen(next) {
 }
 
 function setPanel(next) {
-  // once the results have been seen, the circle goes quiet again
-  if (panel === "find" && next !== "find" && findState === "ready") findState = "idle";
   panel = next;
   $("look").classList.toggle("hidden", panel !== "look");
   $("more").classList.toggle("hidden", panel !== "more");
@@ -197,17 +198,21 @@ editor.addEventListener("input", () => {
   followPaper({ glide: true });
 });
 
+const markClipped = () => $("sheetArea").classList.toggle("clipped", settings.font === "Typewriter" && $("sheetArea").scrollTop > 0);
+$("sheetArea").addEventListener("scroll", markClipped);
+
 // typewriter mode: the paper glides up one line at a time and the knobs click round with it
 let paperHeight = 0;
 let knobTurn = 0;
 const calmMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 function followPaper({ glide = false } = {}) {
-  if (settings.font !== "Typewriter") return;
+  if (settings.font !== "Typewriter") return markClipped();
   const area = $("sheetArea");
   const atEnd = editor.selectionStart === editor.value.length;
   // measured from the paper itself, so a glide still in progress can't skew it
   if (atEnd) area.scrollTop = $("sheet").offsetHeight - area.clientHeight;
+  markClipped();
   const editingAbove = !atEnd && $("sheet").offsetHeight > area.clientHeight;
   const height = editor.offsetHeight;
   const grew = height - paperHeight;
@@ -358,6 +363,68 @@ function place(node, note) {
   node.style.top = clamp(note.y, maxY()) + "px";
 }
 
+let forgetNoteTimer;
+function forgetNoteSoon() {
+  clearTimeout(forgetNoteTimer);
+  forgetNoteTimer = setTimeout(() => {
+    // stay while the pointer or the keyboard is on it
+    if ($("noteGone").matches(":hover, :focus-within")) return forgetNoteSoon();
+    lastNote = null;
+    $("noteGone").classList.add("hidden");
+  }, 6000);
+}
+
+// Where the writing is (or is about to be), so a new note can stay off it.
+function writingBoxes() {
+  const boxes = [];
+  const add = (left, top, right, bottom) => boxes.push({ left, top, right, bottom });
+  if (current.entryType === "video" || settings.font === "Typewriter") {
+    const r = $("sheetArea").getBoundingClientRect();
+    const sheet = current.entryType === "video" ? r : $("sheet").getBoundingClientRect();
+    add(sheet.left, Math.max(sheet.top, r.top), sheet.right, r.bottom);
+  } else {
+    const r = editor.getBoundingClientRect();
+    const style = getComputedStyle(editor);
+    const left = r.left + parseFloat(style.paddingLeft);
+    const width = editor.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const copy = el("div", { textContent: (editor.value || editor.placeholder) + "\n\n" });
+    copy.style.cssText = `position:absolute;visibility:hidden;white-space:pre-wrap;overflow-wrap:break-word;width:${width}px;font:${style.font};line-height:${style.lineHeight}`;
+    document.body.append(copy);
+    add(left, r.top, left + width, Math.min(r.bottom, r.top + copy.offsetHeight));
+    copy.remove();
+  }
+  for (const node of [$("titleInput"), $("tagLine")]) {
+    const r = node.getBoundingClientRect();
+    if (r.height) add(r.left, r.top, r.right, r.bottom);
+  }
+  return boxes;
+}
+
+// The emptiest place for a new note: beside the writing if there's room, else below it.
+function emptySpot() {
+  const taken = writingBoxes();
+  for (const node of $("notes").children) {
+    taken.push({ left: node.offsetLeft, top: node.offsetTop, right: node.offsetLeft + node.offsetWidth, bottom: node.offsetTop + node.offsetHeight });
+  }
+  const covered = (x, y) =>
+    taken.reduce((sum, b) => sum + Math.max(0, Math.min(x + NOTE_W, b.right) - Math.max(x, b.left)) * Math.max(0, Math.min(y + NOTE_H, b.bottom) - Math.max(y, b.top)), 0);
+  const right = maxX() - 12;
+  const floor = window.innerHeight - NOTE_H - 80;
+  let best = { x: right, y: floor, score: Infinity };
+  const columns = [right];
+  for (let x = right - NOTE_W - 12; x > 12; x -= NOTE_W + 12) columns.push(x);
+  columns.push(12);
+  // right edge first, then left edge, then anywhere between
+  for (const x of [right, 12, ...columns]) {
+    for (let y = 72; y <= Math.max(72, floor); y += 24) {
+      const score = covered(x, y);
+      if (score < best.score) best = { x, y, score };
+      if (!score) return best;
+    }
+  }
+  return best;
+}
+
 function renderNotes() {
   const page = current;
   if (screen === "pages") return;
@@ -384,7 +451,9 @@ function noteElement(page, note) {
     onclick: () => {
       page.notes = page.notes.filter((n) => n !== note);
       lastNote = note;
-      renderNotes();
+      node.classList.add("leaving");
+      setTimeout(renderNotes, 160);
+      forgetNoteSoon();
       save(page);
     },
   });
@@ -455,15 +524,20 @@ function noteElement(page, note) {
 $("noteBtn").onclick = () => {
   setPanel(null);
   lastNote = null;
-  current.notes.push({ text: "", color: 0, x: maxX() - 12, y: 96 + (current.notes.length % 3) * 152 });
   renderNotes();
+  const { x, y } = emptySpot();
+  current.notes.push({ text: "", color: 0, x, y });
+  renderNotes();
+  $("notes").lastChild.classList.add("arriving");
   $("notes").lastChild.querySelector("textarea").focus();
   save();
 };
 $("undoNoteBtn").onclick = () => {
-  if (lastNote) current.notes.push(lastNote);
+  const back = lastNote;
+  if (back) current.notes.push(back);
   lastNote = null;
   renderNotes();
+  if (back) $("notes").lastChild.classList.add("arriving");
   save();
 };
 window.addEventListener("resize", () => {
@@ -570,7 +644,8 @@ function renderSession() {
 
 function finishSession() {
   const n = Math.max(0, countWords(current.content) - session.startWords);
-  $("doneText").textContent = `Time’s up. You wrote ${n === 1 ? "1 word." : n + " words."}`;
+  const ended = Date.now() >= session.endsAt - 500 ? "Time’s up." : "Session finished.";
+  $("doneText").textContent = n ? `${ended} You wrote ${n === 1 ? "1 word." : n + " words."}` : ended;
   showScreen("done");
 }
 $("keepBtn").onclick = () => {
@@ -653,7 +728,6 @@ $("pdfBtn").onclick = async () => {
 // Matches words on this computer. Meaning-based (AI) search needs a service to be chosen.
 
 const SKIP = ["what", "about", "that", "this", "have", "with", "when", "where", "said", "write", "wrote", "did"];
-let finderTimer;
 
 function findMatches(query) {
   const words = (query.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []).filter((w) => !SKIP.includes(w));
@@ -673,13 +747,10 @@ function findMatches(query) {
 }
 
 function renderHint() {
-  const count = $("findResults").querySelectorAll("button").length;
-  const text = findState === "working" ? "Searching…" : findState === "ready" ? (count ? "Found " + count : "Nothing found") : "Find in my writing";
-  $("haloHint").textContent = text;
-  $("haloHint").classList.toggle("show", panel !== "find" && (findState !== "idle" || !settings.findSeen));
-  const arc = $("ringArc");
-  arc.classList.toggle("hidden", findState === "idle");
-  arc.classList.toggle("busy", findState === "working");
+  $("haloHint").textContent = "Find in my writing";
+  $("haloHint").classList.toggle("show", !panel && !settings.findSeen);
+  // the label steps aside while a menu is open
+  document.body.classList.toggle("popping", !!panel);
 }
 
 $("halo").onclick = () => {
@@ -690,40 +761,18 @@ $("halo").onclick = () => {
   togglePanel("find");
   if (panel === "find") $("findInput").focus();
 };
-$("findInput").addEventListener("input", () => {
-  clearTimeout(finderTimer);
-  findState = "idle";
-  $("findResults").replaceChildren();
-  renderHint();
-});
+$("findInput").addEventListener("input", () => $("findResults").replaceChildren());
 $("findInput").addEventListener("keydown", (e) => {
   const query = e.target.value.trim();
   if (e.key !== "Enter" || !query) return;
   e.preventDefault();
-  findState = "working";
-  setPanel(null);
-  clearTimeout(finderTimer);
-  finderTimer = setTimeout(() => {
-    findState = "ready";
-    const found = findMatches(query);
-    $("findResults").replaceChildren(
-      ...found.map((r) =>
-        el(
-          "button",
-          {
-            onclick: () => {
-              findState = "idle";
-              openPage(r.page);
-            },
-          },
-          el("span", { className: "sub", textContent: r.where }),
-          el("span", { textContent: r.text })
-        )
-      )
-    );
-    if (!found.length) $("findResults").append(el("p", { textContent: "Nothing found. Try another word." }));
-    renderHint();
-  }, 700);
+  const found = findMatches(query);
+  $("findResults").replaceChildren(
+    ...found.map((r) =>
+      el("button", { onclick: () => openPage(r.page) }, el("span", { className: "sub", textContent: r.where }), el("span", { textContent: r.text }))
+    )
+  );
+  if (!found.length) $("findResults").append(el("p", { textContent: "Nothing found. Try another word." }));
 });
 
 // ---------------------------------------------------------------- research pane
@@ -734,7 +783,8 @@ const researchShown = () => researching && screen === "write";
 
 // The web page is a separate native view; tell the main process where it goes.
 function placeView() {
-  if (!researchShown() || !hasWebPage) return api.researchPlace(null);
+  // while the pane is sliding the page view waits, then lands in its final place
+  if (!researchShown() || !hasWebPage || $("research").getAnimations().length) return api.researchPlace(null);
   const r = $("researchBody").getBoundingClientRect();
   api.researchPlace({ x: r.left + 1, y: r.top, width: r.width - 1, height: r.height });
 }
@@ -745,8 +795,8 @@ function renderResearch() {
   $("research").classList.toggle("hidden", !shown);
   $("researchBtn").setAttribute("aria-expanded", shown);
   $("researchHint").classList.toggle("hidden", hasWebPage);
-  placeView();
-  followPaper(); // the page just changed width
+  requestAnimationFrame(placeView);
+  followPaper(); // the page is changing width
 }
 
 function toggleResearch() {
@@ -764,7 +814,12 @@ $("closeResearchBtn").onclick = () => {
   $("address").value = "";
   $("backBtn").disabled = true;
 };
-$("research").addEventListener("animationend", placeView);
+$("research").addEventListener("transitionend", (e) => {
+  if (e.target !== $("research") || e.propertyName !== "transform") return;
+  placeView();
+  followPaper();
+  renderNotes();
+});
 window.addEventListener("resize", placeView);
 $("researchForm").addEventListener("submit", (e) => {
   e.preventDefault();
