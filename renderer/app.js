@@ -800,7 +800,8 @@ async function loadPages() {
   pages = fresh.map((p) => (current && p.id === current.id ? current : p));
 }
 
-(async function init() {
+// wait for voice.js too: opening a page uses it
+document.addEventListener("DOMContentLoaded", async () => {
   Object.assign(settings, await api.getSettings());
   if (!FONTS[settings.font]) settings.font = "Clean";
   if (!SIZES[settings.size]) settings.size = "Medium";
@@ -808,4 +809,4 @@ async function loadPages() {
   renderMinutes();
   await loadPages();
   await openToday();
-})();
+});
