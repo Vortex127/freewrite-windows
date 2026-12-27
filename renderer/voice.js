@@ -1,5 +1,5 @@
-// Talk to write: the microphone button. Words are added where the cursor is,
-// a phrase at a time, after each pause. Uses the helpers in app.js.
+// Talk to write: the microphone button. Words appear where the cursor is while you
+// speak, and are tidied up at each pause. Uses the helpers in app.js.
 
 let voiceState = "idle"; // idle | downloading | starting | listening | finishing
 let voicePage = null; // the page being dictated to
@@ -29,6 +29,7 @@ async function startVoice() {
   if (current.entryType === "video") await openToday();
   if (!(await api.speechInstalled())) return $("voiceSetup").classList.remove("hidden");
   const mine = ++attempt;
+  keepSpoken();
   setVoice("starting", "Getting ready…");
   voicePage = current;
   try {
@@ -45,16 +46,15 @@ async function startVoice() {
     );
   }
   if (mine !== attempt || voiceState !== "starting") return mine === attempt && releaseMic();
-  const res = await api.speechStart();
-  if (mine !== attempt) return;
-  if (voiceState !== "starting") return releaseMic(); // stopped while loading
-  if (!res.ok) return failVoice(res.error);
+  // record straight away: what is said while the engine loads is kept and read once it's ready
+  const started = api.speechStart();
   try {
     micContext = new AudioContext({ sampleRate: 16000 });
     await micContext.audioWorklet.addModule("mic-worklet.js");
+    if (mine !== attempt || voiceState !== "starting") return;
     const node = new AudioWorkletNode(micContext, "mic");
     node.port.onmessage = ({ data }) => {
-      if (voiceState !== "listening") return;
+      if (mine !== attempt || voiceState !== "listening") return;
       api.speechAudio(data);
       const loudness = Math.sqrt(data.reduce((sum, s) => sum + s * s, 0) / data.length);
       micButtons().forEach((b) => b.style.setProperty("--level", Math.min(1, loudness * 8).toFixed(2)));
@@ -63,9 +63,12 @@ async function startVoice() {
     // an unplugged microphone ends the track: keep what was said
     micStream.getAudioTracks()[0].onended = stopVoice;
   } catch (err) {
-    return failVoice(err.message);
+    if (mine === attempt) failVoice(err.message);
+    return;
   }
-  setVoice("listening", "Listening… words appear when you pause");
+  setVoice("listening", "Listening…");
+  const res = await started;
+  if (mine === attempt && !res.ok && voiceState !== "idle") failVoice(res.error);
 }
 
 function releaseMic() {
@@ -98,34 +101,50 @@ function stopVoice() {
 
 function endVoice() {
   clearTimeout(finishTimer);
+  keepSpoken();
   setVoice("idle");
 }
 
-function addSpoken(text) {
+// Puts the phrase being spoken on the page, replacing its earlier, rougher version.
+let live = null; // {at, piece} of the unsettled words
+function addSpoken(text, settled) {
   const page = voicePage;
   if (!page) return;
   const onScreen = page === current;
   const value = onScreen ? editor.value : page.content;
-  // at the cursor, never over a selection (so "Turn off delete" holds)
-  const at = onScreen ? editor.selectionEnd : value.length;
+  // if the unsettled words were edited or moved, leave them and start again at the cursor
+  const found = live && value.substr(live.at, live.piece.length) === live.piece;
+  // never over a selection, so "Turn off delete" holds
+  const at = found ? live.at : onScreen ? editor.selectionEnd : value.length;
+  const end = found ? at + live.piece.length : at;
   const before = value.slice(0, at);
+  const after = value.slice(end);
   const space = before && !/\s$/.test(before) ? " " : "";
-  const after = value.slice(at);
-  const piece = space + text + (after && !/^\s/.test(after) ? " " : "");
+  const piece = text ? space + text + (after && !/^\s/.test(after) ? " " : "") : "";
+  live = settled || !piece ? null : { at, piece };
   if (onScreen) {
-    editor.setRangeText(piece, at, at, "end");
+    // keep the cursor where the writer put it, unless it was at the end of these words
+    const follow = editor.selectionStart === end && editor.selectionEnd === end;
+    editor.setRangeText(piece, at, end, follow ? "end" : "preserve");
     page.content = editor.value;
     followPaper({ glide: true });
     if (document.activeElement !== editor) editor.scrollTop = editor.scrollHeight;
   } else {
     page.content = before + piece + after;
   }
-  save(page);
+  if (settled) save(page);
+}
+
+// anything still unsettled when listening ends is kept
+function keepSpoken() {
+  if (live && voicePage) save(voicePage);
+  live = null;
 }
 
 api.onSpeechEvent((event) => {
   if (event.type === "progress" && voiceState === "downloading") $("voiceStatus").textContent = event.percent < 100 ? `Downloading speech model… ${event.percent}%` : "Unpacking speech model…";
-  if (event.type === "text") addSpoken(event.text);
+  if (event.type === "partial") addSpoken(event.text, false);
+  if (event.type === "text") addSpoken(event.text, true);
   if (event.type === "done") endVoice();
   if (event.type === "error" && voiceState !== "idle") failVoice(event.error);
 });
