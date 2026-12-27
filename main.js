@@ -7,7 +7,10 @@ const path = require("path");
 const fs = require("fs");
 const os = require("os");
 const crypto = require("crypto");
-const { spawn, execFile } = require("child_process");
+const { spawn } = require("child_process");
+const research = require("./research");
+
+research.register(ipcMain);
 
 // ---------------------------------------------------------------- directories
 
@@ -53,23 +56,36 @@ function isValidDateString(s) {
 
 // Filename format: [UUID]-[YYYY-MM-DD-HH-mm-ss].md — identical to the mac app,
 // so a Freewrite folder is interchangeable between mac and windows.
-function makeEntryFilenames() {
+function makeEntryBase() {
   const uuid = crypto.randomUUID().toUpperCase();
   const now = new Date();
   const pad = (n) => String(n).padStart(2, "0");
   const ts = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(
     now.getHours()
   )}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
-  const base = `[${uuid}]-[${ts}]`;
-  return base;
+  return `[${uuid}]-[${ts}]`;
 }
 
-// Derive display date "MMM d" from the timestamp in a filename.
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-function displayDateFromTs(ts) {
-  const m = ts.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (!m) return "";
-  return `${MONTHS[parseInt(m[2], 10) - 1]} ${parseInt(m[3], 10)}`;
+const ENTRY_BASE = /^\[[0-9A-Fa-f-]+\]-\[\d{4}(-\d{2}){5}\]$/;
+
+// Tags and sticky notes live beside the page, so the .md files stay plain text.
+const metaDir = path.join(documentsDir, ".meta");
+const trashDir = path.join(documentsDir, ".trash");
+const metaPath = (base) => path.join(metaDir, base + ".json");
+
+function readMeta(base) {
+  try {
+    const m = JSON.parse(fs.readFileSync(metaPath(base), "utf8"));
+    return { tags: Array.isArray(m.tags) ? m.tags : [], notes: Array.isArray(m.notes) ? m.notes : [] };
+  } catch {
+    return { tags: [], notes: [] };
+  }
+}
+
+// write to a temp file first, so a crash mid-save can't leave a half-written page
+function writeFileSafe(p, content) {
+  fs.writeFileSync(p + ".tmp", content, "utf8");
+  fs.renameSync(p + ".tmp", p);
 }
 
 function dateFromTs(ts) {
@@ -78,8 +94,7 @@ function dateFromTs(ts) {
   return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
 }
 
-// Video extensions we recognise (mac stores .mov; we record .mp4/.webm on win)
-const VIDEO_EXTS = new Set([".mov", ".mp4", ".webm"]);
+// Video files we recognise (mac stores .mov; we record .mp4/.webm on win)
 
 function videoPathCandidates(entryBase) {
   // entryBase = "[uuid]-[ts]" without extension
@@ -134,21 +149,14 @@ function listEntries() {
     const entryBase = file.slice(0, -3); // strip .md
     const videoAbs = findVideoAsset(entryBase);
     const content = readTextFile(path.join(documentsDir, file)) ?? "";
-    const preview = content.replace(/\n/g, " ").trim();
-    const previewText = videoAbs ? "Video Entry" : preview.slice(0, 30);
 
     entries.push({
       id: entryBase,
-      uuid: uuidMatch[1],
       ts: tsMatch[1],
-      date: displayDateFromTs(tsMatch[1]),
-      filename: file,
-      previewText,
       entryType: videoAbs ? "video" : "text",
-      videoFilename: videoAbs ? path.basename(videoAbs) : null,
       videoPath: videoAbs,
       content,
-      isWelcome: content.includes("Welcome to Freewrite"),
+      ...readMeta(entryBase),
     });
   }
 
@@ -260,8 +268,8 @@ function stopTranscription(sessionId) {
 
 // ---------------------------------------------------------------- PDF export
 
-async function exportEntryAsPDF(filename, suggestedTitle) {
-  const content = readTextFile(path.join(documentsDir, filename));
+async function exportEntryAsPDF(base, suggestedTitle) {
+  const content = readTextFile(path.join(documentsDir, path.basename(base) + ".md"))?.replace(/^\n+/, "");
   if (content == null) {
     return { ok: false, error: "entry not found" };
   }
@@ -282,7 +290,6 @@ async function exportEntryAsPDF(filename, suggestedTitle) {
     body { font-family: Arial, sans-serif; font-size: 12pt; line-height: 1.5; color: #333; white-space: pre-wrap; }
   </style></head><body></body></html>`;
   await pdfWin.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(html));
-  const escaped = content.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   await pdfWin.webContents.executeJavaScript(
     `document.body.textContent = ${JSON.stringify(content)}; undefined`
   );
@@ -301,11 +308,11 @@ function createWindow() {
   const win = new BrowserWindow({
     width: 940,
     height: 720,
-    minWidth: 560,
-    minHeight: 420,
+    minWidth: 720,
+    minHeight: 480,
     title: "freewrite",
     icon: path.join(__dirname, "assets", "icon.ico"),
-    backgroundColor: settings.colorScheme === "dark" ? "#141414" : "#f7f7f7",
+    backgroundColor: settings.colorScheme === "dark" ? "#161616" : "#f7f7f7",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
@@ -315,6 +322,7 @@ function createWindow() {
   });
 
   win.setMenuBarVisibility(false);
+  research.attach(win);
   win.loadFile(path.join(__dirname, "renderer", "index.html"));
 
   // forward renderer errors to the terminal for debugging
@@ -328,62 +336,50 @@ function createWindow() {
 
 ipcMain.handle("entries:list", () => listEntries());
 
-ipcMain.handle("entries:read", (_e, filename) => {
-  // basic path safety: filename must not traverse
-  const safe = path.basename(filename);
-  return { content: readTextFile(path.join(documentsDir, safe)) ?? "" };
-});
+ipcMain.handle("entries:new", () => makeEntryBase());
 
-ipcMain.handle("entries:create", (_e, { welcome }) => {
-  ensureDir(documentsDir);
-  const base = makeEntryFilenames();
-  const filename = base + ".md";
-  const content = welcome ? readTextFile(path.join(__dirname, "renderer", "welcome.md")) ?? "" : "";
+ipcMain.handle("entries:save", (_e, { base, content, meta }) => {
+  if (!ENTRY_BASE.test(base)) return { ok: false, error: "bad entry name" };
   try {
-    fs.writeFileSync(path.join(documentsDir, filename), content, "utf8");
-    return { ok: true, filename, content, entryBase: base };
-  } catch (err) {
-    return { ok: false, error: String(err) };
-  }
-});
-
-ipcMain.handle("entries:save", (_e, { filename, content }) => {
-  const safe = path.basename(filename);
-  try {
-    fs.writeFileSync(path.join(documentsDir, safe), content, "utf8");
+    ensureDir(documentsDir);
+    writeFileSafe(path.join(documentsDir, base + ".md"), content);
+    if (meta.tags.length || meta.notes.length) {
+      ensureDir(metaDir);
+      writeFileSafe(metaPath(base), JSON.stringify(meta, null, 2));
+    } else {
+      fs.rmSync(metaPath(base), { force: true });
+    }
     return { ok: true };
   } catch (err) {
     return { ok: false, error: String(err) };
   }
 });
 
-ipcMain.handle("entries:delete", (_e, filename) => {
-  const safe = path.basename(filename);
-  const entryBase = safe.slice(0, -3);
-  const results = { deleted: [] };
-  // delete the .md
+// Everything belonging to an entry, as paths relative to the data folder.
+function entryPaths(base) {
+  const flat = videoPathCandidates(base).filter((p) => path.dirname(p) !== path.join(videosDir, base));
+  return [path.join(documentsDir, base + ".md"), metaPath(base), path.join(videosDir, base), ...flat].map((p) =>
+    path.relative(documentsDir, p)
+  );
+}
+
+function moveEntry(base, from, to) {
+  if (!ENTRY_BASE.test(base)) return { ok: false, error: "bad entry name" };
   try {
-    fs.rmSync(path.join(documentsDir, safe), { force: true });
-    results.deleted.push(safe);
-  } catch {}
-  // delete video dir / flat files across layouts
-  for (const p of videoPathCandidates(entryBase)) {
-    try {
-      if (VIDEO_EXTS.has(path.extname(p)) && fs.existsSync(p)) {
-        fs.rmSync(p, { force: true });
-        results.deleted.push(path.basename(p));
-      }
-    } catch {}
-  }
-  try {
-    const perEntryDir = path.join(videosDir, entryBase);
-    if (fs.existsSync(perEntryDir)) {
-      fs.rmSync(perEntryDir, { recursive: true, force: true });
-      results.deleted.push(entryBase + "/");
+    for (const rel of entryPaths(base)) {
+      if (!fs.existsSync(path.join(from, rel))) continue;
+      ensureDir(path.dirname(path.join(to, rel)));
+      fs.renameSync(path.join(from, rel), path.join(to, rel));
     }
-  } catch {}
-  return results;
-});
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+// Delete moves to .trash (never erases), which is what makes Undo possible.
+ipcMain.handle("entries:trash", (_e, base) => moveEntry(base, documentsDir, trashDir));
+ipcMain.handle("entries:restore", (_e, base) => moveEntry(base, trashDir, documentsDir));
 
 ipcMain.handle("video:prepareDir", (_e, entryBase) => {
   // entryBase like "[uuid]-[ts]" (no ext). returns dir to write video+thumbnail+transcript
@@ -399,16 +395,6 @@ ipcMain.handle("video:saveFromBuffer", (_e, { dir, ext, buffer }) => {
     const finalPath = path.join(dir, base + ext);
     fs.writeFileSync(finalPath, Buffer.from(buffer));
     return { ok: true, videoPath: finalPath };
-  } catch (err) {
-    return { ok: false, error: String(err) };
-  }
-});
-
-ipcMain.handle("video:saveThumbnail", (_e, { dir, dataUrl }) => {
-  try {
-    const b64 = dataUrl.replace(/^data:image\/jpeg;base64,/, "");
-    fs.writeFileSync(path.join(dir, "thumbnail.jpg"), Buffer.from(b64, "base64"));
-    return { ok: true };
   } catch (err) {
     return { ok: false, error: String(err) };
   }
@@ -432,30 +418,11 @@ ipcMain.handle("video:loadTranscript", (_e, videoPath) => {
   }
 });
 
-ipcMain.handle("video:thumbnail", (_e, videoPath) => {
-  // returns data-url of thumbnail.jpg if it exists
-  try {
-    const p = path.join(path.dirname(videoPath), "thumbnail.jpg");
-    if (fs.existsSync(p)) {
-      return "data:image/jpeg;base64," + fs.readFileSync(p).toString("base64");
-    }
-  } catch {}
-  return null;
-});
-
 ipcMain.handle("transcription:start", (_e, sessionId) => startTranscription(sessionId));
 ipcMain.handle("transcription:stop", (_e, sessionId) => stopTranscription(sessionId));
 
-ipcMain.handle("pdf:export", async (_e, { filename, title }) => {
-  return exportEntryAsPDF(filename, title);
-});
-
-ipcMain.handle("app:openExternal", (_e, url) => {
-  if (/^https:\/\/(chat\.openai\.com|chatgpt\.com|claude\.ai)/.test(url)) {
-    shell.openExternal(url);
-    return { ok: true };
-  }
-  return { ok: false, error: "blocked" };
+ipcMain.handle("pdf:export", async (_e, { base, title }) => {
+  return exportEntryAsPDF(base, title);
 });
 
 ipcMain.handle("app:openDataFolder", () => {
