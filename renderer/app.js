@@ -189,15 +189,33 @@ editor.addEventListener("input", () => {
   setPanel(null);
   document.body.classList.add("quiet");
   save();
-  followPaper();
+  followPaper({ glide: true });
 });
 
-// typewriter mode: keep the line being typed in view and turn the knobs
-function followPaper() {
+// typewriter mode: the paper glides up one line at a time and the knobs click round with it
+let paperHeight = 0;
+let knobTurn = 0;
+const calmMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+function followPaper({ glide = false } = {}) {
   if (settings.font !== "Typewriter") return;
   const area = $("sheetArea");
   if (editor.selectionStart === editor.value.length) area.scrollTop = area.scrollHeight;
-  document.querySelectorAll(".knob").forEach((k) => (k.style.backgroundPosition = `0 ${-editor.scrollHeight}px`));
+  const height = editor.offsetHeight;
+  const grew = height - paperHeight;
+  paperHeight = height;
+  if (!glide || !grew) return;
+  // The knob ridges repeat every 5px: a step under half of that reads as turning, not flickering.
+  knobTurn -= 2 * Math.sign(grew);
+  document.querySelectorAll(".knob").forEach((k) => (k.style.backgroundPosition = `0 ${knobTurn}px`));
+  if (calmMotion.matches) return;
+  // a large paste or deletion moves no further than a few lines
+  const from = Math.max(-96, Math.min(96, grew));
+  $("sheet").animate([{ transform: `translateY(${from}px)` }, { transform: "none" }], {
+    duration: 450,
+    easing: "cubic-bezier(0.33, 1, 0.68, 1)",
+    composite: "add", // a new line during a glide adds to it instead of restarting it
+  });
 }
 
 let audio;
@@ -427,7 +445,11 @@ $("undoNoteBtn").onclick = () => {
   renderNotes();
   save();
 };
-window.addEventListener("resize", () => current && renderNotes());
+window.addEventListener("resize", () => {
+  if (!current) return;
+  renderNotes();
+  followPaper(); // lines re-wrap at the new width
+});
 
 // ---------------------------------------------------------------- past pages
 
@@ -701,6 +723,7 @@ function renderResearch() {
   $("researchBtn").setAttribute("aria-expanded", shown);
   $("researchHint").classList.toggle("hidden", hasWebPage);
   placeView();
+  followPaper(); // the page just changed width
 }
 
 function toggleResearch() {
