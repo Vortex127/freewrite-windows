@@ -1,4 +1,4 @@
-// Talk to write: speech is turned into text on this computer with Whisper (via sherpa-onnx).
+// Talk to write: speech is turned into text on this computer with NVIDIA's Parakeet 110M (via sherpa-onnx).
 // The model is downloaded once; the recognizer runs in its own process, which exits
 // when you stop talking so its memory is given back.
 
@@ -9,12 +9,13 @@ const path = require("path");
 const { execFile } = require("child_process");
 
 const RELEASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/";
-const MODEL = "sherpa-onnx-whisper-base.en";
+const MODEL = "sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8";
 const DOWNLOADS = [
   { file: "silero_vad.onnx", size: 643854, sha256: "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6" },
-  { file: MODEL + ".tar.bz2", size: 208576005, sha256: "475bc7052ce299c007f6d5d5407ba8601f819a2867f6eecee510ed17df581542" },
+  { file: MODEL + ".tar.bz2", size: 104337827, sha256: "17f945007b52ccd8b7200ffc7c5652e9e8e961dfdf479cefcabd06cf5703630b" },
 ];
-const KEEP = ["base.en-encoder.int8.onnx", "base.en-decoder.int8.onnx", "base.en-tokens.txt"];
+const KEEP = ["model.int8.onnx", "tokens.txt"];
+const OLD = ["base.en-encoder.int8.onnx", "base.en-decoder.int8.onnx", "base.en-tokens.txt"]; // the earlier, larger model
 
 const dir = () => path.join(app.getPath("userData"), "speech");
 const installed = () => ["silero_vad.onnx", ...KEEP].every((f) => fs.existsSync(path.join(dir(), f)));
@@ -44,14 +45,14 @@ async function fetchFile({ file, sha256 }, signal, onBytes) {
 function unpack(archive) {
   // Windows ships its own tar; name it so another tar on PATH isn't picked up
   const tar = process.platform === "win32" ? path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe") : "tar";
-  const members = KEEP.map((f) => `${MODEL}/${f}`);
   return new Promise((resolve, reject) => {
-    execFile(tar, ["-xjf", archive, ...members], { cwd: dir(), windowsHide: true }, (err) => (err ? reject(err) : resolve()));
+    execFile(tar, ["-xjf", archive], { cwd: dir(), windowsHide: true }, (err) => (err ? reject(err) : resolve()));
   });
 }
 
 async function install(onProgress) {
   fs.mkdirSync(dir(), { recursive: true });
+  for (const f of OLD) fs.rmSync(path.join(dir(), f), { force: true });
   const total = DOWNLOADS.reduce((sum, d) => sum + d.size, 0);
   let done = 0;
   let shown = -1;

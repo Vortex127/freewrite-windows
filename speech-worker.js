@@ -15,8 +15,8 @@ function init(dir) {
   recognizer = new sherpa.OfflineRecognizer({
     featConfig: { sampleRate: RATE, featureDim: 80 },
     modelConfig: {
-      whisper: { encoder: file("base.en-encoder.int8.onnx"), decoder: file("base.en-decoder.int8.onnx"), language: "en", task: "transcribe" },
-      tokens: file("base.en-tokens.txt"),
+      nemoCtc: { model: file("model.int8.onnx") },
+      tokens: file("tokens.txt"),
       numThreads: 2,
       provider: "cpu",
     },
@@ -38,8 +38,7 @@ function transcribeFinished() {
     const stream = recognizer.createStream();
     stream.acceptWaveform({ sampleRate: RATE, samples });
     recognizer.decode(stream);
-    // Whisper labels noises like [BLANK_AUDIO] or (music); those aren't words
-    const text = recognizer.getResult(stream).text.replace(/\[[^\]]*\]|\([^)]*\)/g, "").trim();
+    const text = recognizer.getResult(stream).text.trim();
     if (/[\p{L}\p{N}]/u.test(text)) process.parentPort.postMessage({ type: "text", text });
   }
 }

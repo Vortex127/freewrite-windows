@@ -16,7 +16,7 @@ A minimalist writing environment:
 - **Looks**: Clean, Book or Typewriter (paper, roller and typing sounds), three sizes, light and dark.
 - **Research pane**: one page beside your writing, articles shown as text only. Nothing is remembered after you quit.
 - **Find in my writing**: the circle in the corner searches pages, notes and tags on your computer.
-- **Talk to write**: the microphone button turns your voice into text on this computer (English, one-time 200 MB download).
+- **Talk to write**: the microphone button turns your voice into text on this computer (English, one-time 100 MB download).
 - **PDF export**. Video entries made with earlier versions still play.
 
 ## Running it
@@ -30,8 +30,9 @@ Requires Node 18+. On first run the app creates `Documents\Freewrite\`.
 
 ## Talk to write
 
-Speech is recognised on your computer with [Whisper base.en](https://github.com/openai/whisper) running on
-[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). The model (about 200 MB) is downloaded from the
+Speech is recognised on your computer with NVIDIA's
+[Parakeet TDT-CTC 110M](https://huggingface.co/nvidia/parakeet-tdt_ctc-110m) (CC BY 4.0) running on
+[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). The model (about 100 MB) is downloaded from the
 sherpa-onnx releases the first time you press the microphone, into the app's data folder. After that it
 works offline and no audio leaves the machine.
 
