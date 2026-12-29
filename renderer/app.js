@@ -165,8 +165,12 @@ function showScreen(next) {
   if (next !== "session") session = next === "done" ? session : null;
   document.body.classList.remove("quiet");
   setPanel(null);
-  $("writeBar").classList.toggle("hidden", next !== "write");
-  $("sessionBar").classList.toggle("hidden", next !== "session");
+  $("writeBar").classList.toggle("hidden", next === "done");
+  document.body.classList.toggle("timing", next === "session");
+  // the words in the pill become the countdown, and back
+  if ($("startBtn").disabled !== (next === "session")) $("startBtn").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease" });
+  $("startBtn").disabled = next === "session";
+  if (next === "write") renderMinutes();
   $("doneBar").classList.toggle("hidden", next !== "done");
   $("progress").classList.toggle("hidden", next !== "session");
   $("halo").classList.toggle("hidden", next !== "write");
@@ -773,7 +777,7 @@ $("startBtn").onclick = async () => {
 
 function renderSession() {
   const left = Math.max(0, Math.round((session.endsAt - Date.now()) / 1000));
-  $("timeLeft").textContent = clock(left) + " left";
+  $("startBtn").textContent = clock(left) + " left";
   $("progress").style.width = 100 * (1 - left / session.total) + "%";
   $("keepBtn").textContent = session.keep ? "Delete is off" : "Turn off delete";
   $("keepBtn").setAttribute("aria-pressed", session.keep);

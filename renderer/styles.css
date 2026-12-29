@@ -141,15 +141,30 @@ body.typer.researching #sheet { width: calc(var(--roller) - 56px); }
 .bar { position: absolute; left: 0; right: var(--pane); bottom: 0; height: 72px; padding: 0 20px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; white-space: nowrap; }
 /* the room for the circle is inside the right group, so the timer sits in the true centre */
 .bar .right { display: flex; justify-content: flex-end; grid-column: 3; padding-right: 60px; }
-.pill { display: flex; border: 1px solid var(--line); border-radius: var(--round-full); padding: 2px; grid-column: 2; }
+/* the two sets of buttons share the bar and cross-fade */
+.bar > * { grid-row: 1; }
+.bar .idle:not(.right) { grid-column: 1; }
+.bar .running { opacity: 0; visibility: hidden; }
+.bar .idle, .bar .running { transition: opacity 200ms ease, visibility 200ms; }
+body.timing .bar .idle { opacity: 0; visibility: hidden; }
+body.timing .bar .running { opacity: 1; visibility: visible; }
+.bar .before { grid-column: 1; justify-self: end; }
+.bar .after { grid-column: 3; justify-self: start; }
+/* idle, the timer is just words; its outline and steps come when you go to it, or when it's running */
+.pill { display: flex; border: 1px solid transparent; transition: border-color 160ms ease; border-radius: var(--round-full); padding: 2px; grid-column: 2; }
 .pill button { border-radius: var(--round-full); }
 .pill .step { width: 44px; padding: 0; font-size: 18px; }
-.pill .start { min-width: 12em; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pill:hover, .pill:has(:focus-visible), body.timing .pill { border-color: var(--line); }
+.pill .step { opacity: 0; transition: opacity 160ms ease, transform 140ms var(--ease), background-color 120ms ease, color 120ms ease; }
+.pill:is(:hover, :has(:focus-visible)) .step { opacity: 1; }
+.pill:is(:hover, :has(:focus-visible)) .step:disabled { opacity: 0.35; }
+body.timing .pill .step { opacity: 0; visibility: hidden; }
+.pill .start { min-width: 12em; font-variant-numeric: tabular-nums; }
+.pill .start:disabled { opacity: 1; transform: none; color: var(--ink); }
 /* fixed widths, so a changing label doesn't push its neighbours */
 #keepBtn { min-width: 9.5em; border: 1px solid transparent; }
 #keepBtn[aria-pressed="true"] { border-color: var(--line); color: var(--ink); }
-body.researching #timerPill { display: none; }
-.bar.session { display: flex; justify-content: center; gap: 12px; color: var(--soft); font-variant-numeric: tabular-nums; }
+body.researching :is(#timerPill, .running) { display: none; }
 .progress { position: fixed; left: 0; top: 0; height: 3px; background: var(--soft); z-index: 5; transition: width 1s linear; }
 .done { position: absolute; left: 0; right: 0; bottom: 0; height: 88px; display: flex; align-items: center; justify-content: center; gap: 12px; border-top: 1px solid var(--line); background: var(--bg); }
 #doneText { font-size: 16px; margin-right: 12px; }
@@ -277,9 +292,10 @@ body.quiet .halo { opacity: 0.4; }
 /* ------------------------------------------------ toast */
 .toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 60; max-width: 420px; padding: 10px 16px; border-radius: var(--round-card); background: var(--card); border: 1px solid var(--line); box-shadow: 0 8px 30px rgba(0,0,0,0.18); }
 
-@media (hover: none) { .note .tool, .row .del, .tag .x { opacity: 1; } }
+@media (hover: none) { .pill { border-color: var(--line); } .pill .step { opacity: 1; } .pill .step:disabled { opacity: 0.35; } .note .tool, .row .del, .tag .x { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   button { transition: background-color 120ms ease, color 120ms ease; }
+  .pill .step { transition: opacity 160ms ease, background-color 120ms ease, color 120ms ease; }
   .ring, .knob, .note, .note .tool, .note.leaving, .hint, .pop, .research, .pages, .note.sliding, .bar.chrome, .halo, .progress, .mic.on { transition: none; }
   /* fades stay, movement goes */
   .toast, .note-gone, #pageGone { transition: opacity 160ms ease, display 160ms allow-discrete; translate: none !important; }

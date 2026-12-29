@@ -38,26 +38,23 @@
     <div class="page-foot"></div>
   </main>
 
-  <!-- bottom bar while writing -->
+  <!-- bottom bar: during a timed session the pill stays put and the groups around it change over -->
   <nav id="writeBar" class="bar chrome">
-    <div>
+    <div class="idle">
       <button id="pagesBtn" class="soft" aria-expanded="false">Past pages</button><button id="researchBtn" class="soft" aria-expanded="false">Research</button>
+    </div>
+    <div class="running before">
+      <button id="keepBtn" class="soft">Turn off delete</button>
     </div>
     <div id="timerPill" class="pill">
       <button id="shorterBtn" class="soft step" aria-label="Shorter session">−</button>
-      <button id="startBtn" class="start"></button>
+      <button id="startBtn" class="start soft"></button>
       <button id="longerBtn" class="soft step" aria-label="Longer session">+</button>
     </div>
-    <div class="right">
+    <div class="running after"><button id="finishBtn" class="soft">Finish now</button><button class="mic soft" type="button"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button></div>
+    <div class="idle right">
       <button id="copyTranscriptBtn" class="soft hidden">Copy transcript</button><button id="noteBtn" class="soft">Note</button><button class="mic soft" type="button"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button><button id="lookBtn" class="soft">Look</button><button id="moreBtn" class="soft">More</button>
     </div>
-  </nav>
-
-  <nav id="sessionBar" class="bar session chrome hidden">
-    <span id="timeLeft"></span>
-    <button class="mic soft" type="button"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button>
-    <button id="keepBtn">Turn off delete</button>
-    <button id="finishBtn">Finish now</button>
   </nav>
 
   <div id="doneBar" class="done hidden">
