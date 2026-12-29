@@ -2,7 +2,7 @@
 // Faithful port of the macOS SwiftUI app (farzaa/freewrite).
 // All data stays local: %USERPROFILE%\Documents\Freewrite\
 
-const { app, BrowserWindow, ipcMain, dialog, shell, nativeTheme } = require("electron");
+const { app, BrowserWindow, Menu, ipcMain, dialog, shell, nativeTheme } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
@@ -319,6 +319,15 @@ ipcMain.handle("clipboard:write", (_e, text) => {
 // ---------------------------------------------------------------- lifecycle
 
 app.whenReady().then(() => {
+  // Never shown, but it carries the standard keys. Electron's default one also has reload and developer tools.
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      ...(process.platform === "darwin" ? [{ role: "appMenu" }] : []),
+      { role: "editMenu" },
+      { label: "View", submenu: [{ role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" }] },
+      { label: "Window", submenu: [{ role: "close" }] },
+    ])
+  );
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

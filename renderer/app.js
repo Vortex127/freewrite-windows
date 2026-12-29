@@ -1,4 +1,4 @@
-// freewrite — renderer logic. One page a day, tags, sticky notes, past pages,
+// freewrite — renderer logic. A page for each day (and extra ones), tags, sticky notes, past pages,
 // timed sessions, typewriter mode, research pane and a find-in-my-writing circle.
 
 const FONTS = { Clean: '"Lato", sans-serif', Book: '"Lora", serif', Typewriter: '"Special Elite", "Courier New", monospace' };
@@ -21,12 +21,13 @@ const settings = { colorScheme: "light", font: "Clean", size: "Medium", minutes:
 let pages = []; // [{id, ts, content, tags, notes, entryType, videoPath}] newest first
 let current = null;
 let todayPage = null;
-let screen = "write"; // write | session | done | pages
+let screen = "write"; // write | session | done
 let panel = null; // look | more | find
 let researching = false;
+let browsing = false; // the past pages list is open
 let session = null; // {total, left, startWords, keep}
 let lastNote = null; // removed note, for undo
-let lastPage = null; // deleted page, for undo
+let lastPage = null; // {page, wasOpen}: deleted page, for undo
 let tagFilter = null;
 
 // ---------------------------------------------------------------- helpers
@@ -75,8 +76,9 @@ const fromFile = (c) => c.replace(/^\n+/, "");
 const markWriting = () => document.body.classList.toggle("writing", !!current?.content.trim());
 
 async function save(page = current) {
-  if (!page) return;
+  if (!page || !pages.includes(page)) return; // a deleted page must not come back as a file
   markWriting();
+  if (browsing) listSoon();
   const content = page.entryType === "video" ? "Video Entry" : page.content ? "\n\n" + page.content : "";
   const res = await api.saveEntry(page.id, content, { title: page.title, tags: page.tags, notes: page.notes });
   if (page === current) $("saved").textContent = res.ok ? "Saved" : "Not saved";
@@ -92,10 +94,18 @@ async function blankPage() {
   return page;
 }
 
+// The day's own page is its first; pages added with "New page" come after it.
+const dailyPage = () => pages.findLast((p) => p.entryType === "text" && isToday(p));
+
 async function openToday() {
-  const today = pages.find((p) => p.entryType === "text" && isToday(p));
-  todayPage = today || (await blankPage());
+  todayPage = dailyPage() || (await blankPage());
   openPage(todayPage);
+}
+
+// An untouched page is used before another is made.
+async function newPage() {
+  const unused = pages.find((p) => p.entryType === "text" && isToday(p) && !hasSomething(p));
+  pickPage(unused || (await blankPage()));
 }
 
 // left open overnight: start the new day's page when the app is next picked up
@@ -121,6 +131,7 @@ function openPage(page) {
   $("titleInput").value = page.title;
   markWriting();
   $("saved").textContent = page.content ? "Saved" : "";
+  $("todayBtn").classList.toggle("hidden", page === dailyPage());
   showScreen("write");
   renderTags();
   renderNotes();
@@ -149,12 +160,11 @@ async function renderTranscriptButton() {
 
 function showScreen(next) {
   screen = next;
-  if (next === "pages" || next === "done") stopVoice();
+  if (next === "done") stopVoice();
+  if (next !== "write") setBrowsing(false);
   if (next !== "session") session = next === "done" ? session : null;
   document.body.classList.remove("quiet");
   setPanel(null);
-  $("page").classList.toggle("hidden", next === "pages");
-  $("pages").classList.toggle("hidden", next !== "pages");
   $("writeBar").classList.toggle("hidden", next !== "write");
   $("sessionBar").classList.toggle("hidden", next !== "session");
   $("doneBar").classList.toggle("hidden", next !== "done");
@@ -165,15 +175,11 @@ function showScreen(next) {
   $("titleInput").classList.toggle("away", next === "session");
   renderResearch();
   renderDate();
-  if (next === "pages") renderPages();
-  else if (current) renderNotes();
-  if (next === "pages") {
-    $("notes").replaceChildren();
-    $("noteGone").classList.add("hidden");
-  }
+  if (current) renderNotes();
 }
 
 function setPanel(next) {
+  if (panel && !next) setTimeout(() => !panel && !document.activeElement.matches("input, textarea:not(#editor)") && editor.focus());
   panel = next;
   $("look").classList.toggle("hidden", panel !== "look");
   $("more").classList.toggle("hidden", panel !== "more");
@@ -315,13 +321,54 @@ function refuse() {
 }
 editor.addEventListener("dragstart", (e) => deleteOff() && e.preventDefault());
 
-document.addEventListener("mousemove", () => document.body.classList.remove("quiet"));
+// The controls come back for a deliberate move, not a nudge of the desk or touchpad.
+let moveFrom = null; // {x, y, last}
+document.addEventListener("mousemove", (e) => {
+  if (!document.body.classList.contains("quiet")) return (moveFrom = null);
+  const now = performance.now();
+  if (!moveFrom || now - moveFrom.last > 400) moveFrom = { x: e.clientX, y: e.clientY };
+  moveFrom.last = now;
+  if (Math.hypot(e.clientX - moveFrom.x, e.clientY - moveFrom.y) < 6) return;
+  moveFrom = null;
+  document.body.classList.remove("quiet");
+});
 document.addEventListener("keydown", (e) => {
   if (e.key === "Tab") document.body.classList.remove("quiet");
   if (e.key === "Escape") {
     document.body.classList.remove("quiet");
-    setPanel(null);
+    // close one thing at a time and hand the cursor back to the page
+    if (panel) setPanel(null);
+    else if (browsing) setBrowsing(false);
+    else return;
+    editor.focus();
   }
+});
+
+// The app's own shortcuts. They're also in each button's tooltip.
+const SHORTCUTS = {
+  f: ["halo", "Find in my writing"],
+  o: ["pagesBtn", "Past pages"],
+  n: ["newPageBtn", "New page"],
+  e: ["researchBtn", "Research"],
+  p: ["pdfBtn", "Save as PDF"],
+};
+for (const [key, [id, name]] of Object.entries(SHORTCUTS)) {
+  $(id).title = `${name} (Ctrl+${key.toUpperCase()})`;
+  $(id).setAttribute("aria-keyshortcuts", "Control+" + key.toUpperCase());
+}
+$("fullscreenBtn").title = "Full screen (F11)";
+document.addEventListener("keydown", (e) => {
+  if (e.key === "F11") {
+    e.preventDefault();
+    return $("fullscreenBtn").onclick();
+  }
+  const shortcut = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && SHORTCUTS[e.key.toLowerCase()];
+  if (!shortcut) return;
+  e.preventDefault();
+  if (e.repeat || screen !== "write") return; // a timed session stays undisturbed
+  document.body.classList.remove("quiet");
+  if (shortcut[0] !== "pagesBtn") setBrowsing(false);
+  $(shortcut[0]).onclick();
 });
 document.addEventListener("focusin", (e) => {
   if (e.target.closest(".chrome")) document.body.classList.remove("quiet");
@@ -463,7 +510,6 @@ function emptySpot() {
 
 function renderNotes() {
   const page = current;
-  if (screen === "pages") return;
   $("noteGone").classList.toggle("hidden", !(lastNote && screen === "write"));
   $("notes").replaceChildren(...page.notes.map((note) => noteElement(page, note)));
   [...$("notes").children].forEach((node) => node.fit());
@@ -602,6 +648,12 @@ const searchText = (p) => [p.title, p.content, ...p.notes.map((n) => n.text), ..
 const titleOf = (p) =>
   p.title ? p.title : p.entryType === "video" ? "Video entry" : oneLine(p.content).slice(0, 80) || oneLine(p.notes.map((n) => n.text).join(" ")).slice(0, 80) || "A new page";
 
+let listTimer;
+function listSoon() {
+  clearTimeout(listTimer);
+  listTimer = setTimeout(renderPages, 400);
+}
+
 function renderPages() {
   const kept = pages.filter(hasSomething);
   const used = [...new Set(kept.flatMap((p) => p.tags))];
@@ -617,6 +669,9 @@ function renderPages() {
       return b;
     })
   );
+  const day = (p) => p.ts.slice(0, 10);
+  const alone = (p) => kept.filter((other) => day(other) === day(p)).length < 2;
+  const timeOf = (p) => tsToDate(p.ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const q = $("search").value.toLowerCase();
   const shown = kept.filter((p) => (!tagFilter || p.tags.includes(tagFilter)) && searchText(p).toLowerCase().includes(q));
   $("pageList").replaceChildren(
@@ -624,10 +679,11 @@ function renderPages() {
       const tags = p.tags.map((t) => "#" + t).join(" ");
       const open = el(
         "button",
-        { className: "open", onclick: () => openPage(p) },
-        el("span", { className: "sub", textContent: shortWhen(p) + (tags ? " · " + tags : "") }),
+        { className: "open", onclick: () => pickPage(p) },
+        el("span", { className: "sub", textContent: shortWhen(p) + (alone(p) ? "" : ", " + timeOf(p)) + (tags ? " · " + tags : "") }),
         el("span", { className: "title", textContent: titleOf(p) })
       );
+      if (p === current) open.setAttribute("aria-current", "page");
       const del = el("button", { className: "del", textContent: "Delete", onclick: (e) => deletePage(p, e.target.closest(".row")) });
       del.setAttribute("aria-label", "Delete page from " + shortWhen(p));
       return el("div", { className: "row" }, open, del);
@@ -639,29 +695,56 @@ function renderPages() {
   $("pageGone").classList.toggle("hidden", !lastPage);
 }
 
+function pickPage(page) {
+  setBrowsing(false);
+  openPage(page);
+}
+
 // Deleted pages are moved to a .trash folder, never erased.
 async function deletePage(page, row) {
   const res = await api.trashEntry(page.id);
   if (!res.ok) return toast("Couldn't delete: " + res.error);
+  const wasOpen = page === current;
+  if (wasOpen) {
+    stopVoice();
+    $("tagInput").value = "";
+  }
   pages = pages.filter((p) => p !== page);
-  lastPage = page;
-  if (current === page) current = null;
+  lastPage = { page, wasOpen };
   row.classList.add("leaving");
   await new Promise((done) => setTimeout(done, 150));
+  if (wasOpen) await openToday();
   renderPages();
 }
 $("undoPageBtn").onclick = async () => {
-  const res = await api.restoreEntry(lastPage.id);
+  const { page, wasOpen } = lastPage;
+  const res = await api.restoreEntry(page.id);
   if (!res.ok) return toast("Couldn't undo: " + res.error);
   lastPage = null;
-  await loadPages();
+  pages = [...pages, page].sort((a, b) => b.ts.localeCompare(a.ts));
+  if (wasOpen) openPage(page);
   renderPages();
 };
 $("search").addEventListener("input", renderPages);
-$("pagesBtn").onclick = () => {
+// The list lies over the page and goes away once it has done its job.
+function setBrowsing(open) {
+  if (browsing === open) return;
+  browsing = open;
+  $("pages").classList.toggle("hidden", !open);
+  $("pagesBtn").setAttribute("aria-expanded", open);
+  if (!open) return (lastPage = null);
+  setPanel(null);
   addTag($("tagInput").value);
-  showScreen("pages");
+  $("search").value = "";
+  renderPages();
+  $("search").focus();
+}
+$("pagesBtn").onclick = () => {
+  setBrowsing(!browsing);
+  if (!browsing) editor.focus();
 };
+$("closePagesBtn").onclick = $("pagesBtn").onclick;
+$("newPageBtn").onclick = newPage;
 $("todayBtn").onclick = () => openToday();
 
 // ---------------------------------------------------------------- timed session
@@ -713,7 +796,10 @@ $("keepWritingBtn").onclick = () => {
   showScreen("write");
   editor.focus();
 };
-$("doneBtn").onclick = () => showScreen("pages");
+$("doneBtn").onclick = () => {
+  showScreen("write");
+  setBrowsing(true);
+};
 
 setInterval(() => {
   renderDate();
@@ -845,22 +931,54 @@ function placeView() {
   api.researchPlace({ x: r.left + 1, y: r.top, width: r.width - 1, height: r.height });
 }
 
+// The page takes its new width at once, so lines re-break a single time, and then glides
+// from where it was in step with the pane.
+let slides = [];
+function slidePage(change) {
+  const typer = settings.font === "Typewriter";
+  const parts = [$("metaLeft"), $("clock"), $("titleInput"), $("tagLine"), $("sheetArea"), $("roller"), document.querySelector("#writeBar .right")];
+  const spot = (part) => {
+    const box = (part === $("sheetArea") ? (typer ? $("sheet") : editor) : part).getBoundingClientRect();
+    if (typer && (part === $("sheetArea") || part === $("roller"))) return box.left + box.width / 2;
+    return part === $("sheetArea") ? box.left + parseFloat(getComputedStyle(editor).paddingLeft) : box.left;
+  };
+  const before = parts.map(spot);
+  slides.forEach((s) => s.cancel());
+  change();
+  if (calmMotion.matches) return;
+  slides = parts.flatMap((part, i) => {
+    const by = before[i] - spot(part);
+    if (Math.abs(by) < 1) return [];
+    return part.animate([{ transform: `translateX(${by}px)` }, { transform: "none" }], { duration: 240, easing: "cubic-bezier(0.32, 0.72, 0, 1)" });
+  });
+  // the timer comes back once the buttons have cleared its place
+  if (!researchShown()) slides.push($("timerPill").animate([{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }], 300));
+}
+
 function renderResearch() {
   const shown = researchShown();
-  document.body.classList.toggle("researching", shown);
-  $("research").classList.toggle("hidden", !shown);
-  $("researchBtn").setAttribute("aria-expanded", shown);
+  const moving = document.body.classList.contains("researching") !== shown;
   $("researchHint").classList.toggle("hidden", hasWebPage);
+  if (!moving) return requestAnimationFrame(placeView);
+  slidePage(() => {
+    document.body.classList.toggle("researching", shown);
+    $("research").classList.toggle("hidden", !shown);
+    $("researchBtn").setAttribute("aria-expanded", shown);
+    followPaper();
+  });
+  for (const node of $("notes").children) {
+    node.classList.add("sliding");
+    node.fit();
+    setTimeout(() => node.classList.remove("sliding"), 260);
+  }
   requestAnimationFrame(placeView);
-  followPaper(); // the page is changing width
 }
 
 function toggleResearch() {
   researching = !researching;
   setPanel(null);
   renderResearch();
-  renderNotes();
-  if (researching) $("address").focus();
+  (researching ? $("address") : editor).focus();
 }
 $("researchBtn").onclick = toggleResearch;
 $("closeResearchBtn").onclick = () => {
@@ -873,8 +991,6 @@ $("closeResearchBtn").onclick = () => {
 $("research").addEventListener("transitionend", (e) => {
   if (e.target !== $("research") || e.propertyName !== "transform") return;
   placeView();
-  followPaper();
-  renderNotes();
 });
 window.addEventListener("resize", placeView);
 $("researchForm").addEventListener("submit", (e) => {
@@ -912,11 +1028,12 @@ api.onResearchState(({ url, canGoBack, error }) => {
 
 document.addEventListener("pointerdown", (e) => {
   if (panel && !e.target.closest(".pop, #halo, #lookBtn, #moreBtn")) setPanel(null);
+  if (browsing && !e.target.closest("#pages, #pagesBtn, #toast")) setBrowsing(false);
 });
 
 async function loadPages() {
   const { entries } = await api.listEntries();
-  const fresh = entries.map((e) => ({
+  pages = entries.map((e) => ({
     id: e.id,
     ts: e.ts,
     content: e.entryType === "video" ? "" : fromFile(e.content),
@@ -926,8 +1043,6 @@ async function loadPages() {
     entryType: e.entryType,
     videoPath: e.videoPath,
   }));
-  // keep the object for the open page so edits keep going to it
-  pages = fresh.map((p) => (current && p.id === current.id ? current : p));
 }
 
 // wait for voice.js too: opening a page uses it

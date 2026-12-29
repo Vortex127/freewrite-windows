@@ -12,7 +12,7 @@
   <!-- writing screen -->
   <main id="page">
     <header class="meta chrome">
-      <span><span id="date"></span> <span id="saved" role="status"></span><span id="voiceStatus" role="status"></span></span>
+      <span id="metaLeft"><span id="date"></span> <button id="todayBtn" class="hidden">Back to today</button> <span id="saved" role="status"></span><span id="voiceStatus" role="status"></span></span>
       <span id="clock"></span>
     </header>
     <input id="titleInput" aria-label="Page title" placeholder="Title" spellcheck="false" maxlength="120">
@@ -41,7 +41,7 @@
   <!-- bottom bar while writing -->
   <nav id="writeBar" class="bar chrome">
     <div>
-      <button id="pagesBtn" class="soft">Past pages</button><button id="researchBtn" class="soft" aria-expanded="false">Research</button><button id="noteBtn" class="soft">Note</button><button class="mic soft" type="button"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button><button id="copyTranscriptBtn" class="soft hidden">Copy transcript</button>
+      <button id="pagesBtn" class="soft" aria-expanded="false">Past pages</button><button id="researchBtn" class="soft" aria-expanded="false">Research</button>
     </div>
     <div id="timerPill" class="pill">
       <button id="shorterBtn" class="soft step" aria-label="Shorter session">−</button>
@@ -49,7 +49,7 @@
       <button id="longerBtn" class="soft step" aria-label="Longer session">+</button>
     </div>
     <div class="right">
-      <button id="lookBtn" class="soft">Look</button><button id="moreBtn" class="soft">More</button>
+      <button id="copyTranscriptBtn" class="soft hidden">Copy transcript</button><button id="noteBtn" class="soft">Note</button><button class="mic soft" type="button"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button><button id="lookBtn" class="soft">Look</button><button id="moreBtn" class="soft">More</button>
     </div>
   </nav>
 
@@ -69,6 +69,16 @@
   <div id="notes"></div>
   <div id="noteGone" class="note-gone hidden" role="status">Note removed. <button id="undoNoteBtn" class="link">Undo</button></div>
 
+  <!-- past pages: slides in from the left, as research does from the right -->
+  <aside id="pages" class="pages hidden" aria-label="Past pages">
+    <div class="pages-head"><h1>Past pages</h1><button id="closePagesBtn" class="soft">Close</button></div>
+    <input id="search" aria-label="Search past pages" placeholder="Search words, notes or #tags" spellcheck="false">
+    <button id="newPageBtn" class="soft"><span aria-hidden="true">+</span> New page</button>
+    <div id="filters" class="filters"></div>
+    <div id="pageList"></div>
+    <div id="pageGone" class="hidden" role="status">Page deleted. <button id="undoPageBtn" class="link">Undo</button></div>
+  </aside>
+
   <!-- research pane: the web page itself is drawn over #researchBody by the main process -->
   <aside id="research" class="research hidden" aria-label="Research">
     <form id="researchForm">
@@ -85,7 +95,7 @@
 
   <!-- find-in-my-writing circle -->
   <button id="halo" class="halo" aria-label="Find in your writing" aria-expanded="false">
-    <span class="ring" aria-hidden="true"></span>
+    <span class="ring" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="6" cy="6" r="4"/><path d="M9.2 9.2 12 12"/></svg></span>
     <span id="haloHint" class="hint" aria-hidden="true"></span>
   </button>
   <div id="finder" class="pop finder hidden">
@@ -106,17 +116,6 @@
     <button id="pdfBtn"><span>Save as PDF</span><span class="sub">A copy you can share or print</span></button>
     <button id="filesBtn"><span>Open my files</span><span class="sub">Your pages are plain files on this computer</span></button>
   </div>
-
-  <!-- past pages -->
-  <section id="pages" class="pages hidden">
-    <div class="pages-col">
-      <div class="pages-head"><h1>Past pages</h1><button id="todayBtn" class="soft">Back to today</button></div>
-      <input id="search" aria-label="Search past pages" placeholder="Search words, notes or #tags" spellcheck="false">
-      <div id="filters" class="filters"></div>
-      <div id="pageList"></div>
-      <div id="pageGone" class="hidden" role="status">Page deleted. <button id="undoPageBtn" class="link">Undo</button></div>
-    </div>
-  </section>
 
   <div id="voiceSetup" class="pop voice-setup hidden" role="dialog" aria-label="Set up talk to write">
     <p>Talk to write needs a one-time download of about 100 MB. After that your voice is turned into text on this computer, offline. English only for now.</p>

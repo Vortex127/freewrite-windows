@@ -9,13 +9,14 @@ distraction-free macOS writing app — rebuilt with Electron.
 
 A minimalist writing environment:
 
-- **One page a day.** Open the app and type. Everything saves by itself to plain markdown files in `Documents\Freewrite\`.
+- **One page a day.** Open the app and type. Everything saves by itself to plain markdown files in `Documents\Freewrite\`. Need another? **New page** is inside Past pages.
 - **Tags and sticky notes** on any page. Drag notes anywhere.
 - **Past pages** with search and tag filters. Delete moves a page to `.trash` and can be undone.
 - **Timed sessions** of 5 to 45 minutes, with an optional "Turn off delete".
 - **Looks**: Clean, Book or Typewriter (paper, roller and typing sounds), three sizes, light and dark.
 - **Research pane**: one page beside your writing, articles shown as text only. Nothing is remembered after you quit.
 - **Find in my writing**: the circle in the corner searches pages, notes and tags on your computer.
+- **Shortcuts**: Ctrl+F find, Ctrl+O past pages, Ctrl+N new page, Ctrl+E research, Ctrl+P save as PDF, F11 full screen.
 - **Talk to write**: the microphone button turns your voice into text on this computer (English, one-time 100 MB download).
 - **PDF export**. Video entries made with earlier versions still play.
 
