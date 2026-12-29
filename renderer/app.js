@@ -391,11 +391,12 @@ $("tagInput").addEventListener("blur", (e) => addTag(e.target.value));
 
 const clamp = (v, max) => Math.min(Math.max(v, 0), Math.max(max, 0));
 const maxX = () => window.innerWidth - (researchShown() ? $("research").offsetWidth : 0) - NOTE_W;
-const maxY = () => window.innerHeight - NOTE_H;
+// a note is as tall as its writing, so it is measured rather than assumed
+const maxY = (node) => window.innerHeight - (node.offsetHeight || NOTE_H);
 
 function place(node, note) {
   node.style.left = clamp(note.x, maxX()) + "px";
-  node.style.top = clamp(note.y, maxY()) + "px";
+  node.style.top = clamp(note.y, maxY(node)) + "px";
 }
 
 let forgetNoteTimer;
@@ -465,6 +466,7 @@ function renderNotes() {
   if (screen === "pages") return;
   $("noteGone").classList.toggle("hidden", !(lastNote && screen === "write"));
   $("notes").replaceChildren(...page.notes.map((note) => noteElement(page, note)));
+  [...$("notes").children].forEach((node) => node.fit());
 }
 
 function noteElement(page, note) {
@@ -475,8 +477,20 @@ function noteElement(page, note) {
 
   const area = el("textarea", { value: note.text, placeholder: "Jot it down", spellcheck: false });
   area.setAttribute("aria-label", "Note text");
+  // past about 8 lines the text scrolls, fading at whichever edge has more
+  const fades = () => {
+    area.classList.toggle("more-above", area.scrollTop > 1);
+    area.classList.toggle("more-below", area.scrollHeight - area.clientHeight - area.scrollTop > 4);
+  };
+  // call once the note is on screen, and whenever its height may have changed
+  node.fit = () => {
+    fades();
+    place(node, note);
+  };
+  area.addEventListener("scroll", fades);
   area.addEventListener("input", () => {
     note.text = area.value;
+    node.fit(); // a growing note near the bottom edge moves up to stay whole
     save(page);
   });
 
@@ -514,6 +528,7 @@ function noteElement(page, note) {
   let drag = null;
   node.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 || e.target.closest("button")) return;
+    if (e.target === area && e.offsetX >= area.clientWidth) return; // that's the scrollbar
     drag = { sx: e.clientX, sy: e.clientY, x: node.offsetLeft, y: node.offsetTop, moved: false };
   });
   node.addEventListener("pointermove", (e) => {
@@ -529,7 +544,7 @@ function noteElement(page, note) {
       node.classList.add("held");
     }
     note.x = clamp(drag.x + dx, maxX());
-    note.y = clamp(drag.y + dy, maxY());
+    note.y = clamp(drag.y + dy, maxY(node));
     place(node, note);
   });
   const drop = () => {
@@ -545,7 +560,7 @@ function noteElement(page, note) {
     if (!step) return;
     e.preventDefault();
     note.x = clamp(node.offsetLeft + step[0], maxX());
-    note.y = clamp(node.offsetTop + step[1], maxY());
+    note.y = clamp(node.offsetTop + step[1], maxY(node));
     place(node, note);
     save(page);
   });

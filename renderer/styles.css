@@ -164,7 +164,15 @@ body.researching #timerPill { display: none; }
 @keyframes note-in { from { opacity: 0; transform: scale(0.94) translateY(6px); } }
 .note.leaving { opacity: 0; transform: scale(0.94); pointer-events: none; transition: opacity 150ms ease, transform 150ms var(--ease); }
 .note:focus-visible { outline: 2px solid #767676; outline-offset: 2px; }
-.note textarea { display: block; width: 100%; height: 92px; padding: 0 16px 0 0; border: 0; outline: none; resize: none; background: transparent; color: var(--ink); font: inherit; line-height: 1.5; cursor: inherit; }
+.note textarea { display: block; width: calc(100% + 8px); margin-right: -8px; field-sizing: content; min-height: 92px; max-height: 168px; padding: 0 14px 0 0; scrollbar-gutter: stable; border: 0; outline: none; resize: none; background: transparent; color: var(--ink); font: inherit; line-height: 1.5; cursor: inherit; }
+/* the scrollbar starts under the ×, and the text fades where there is more of it (the bar doesn't) */
+.note textarea::-webkit-scrollbar-track { margin-top: 18px; }
+.note textarea.more-above, .note textarea.more-below {
+  --above: #000; --below: #000;
+  mask: linear-gradient(var(--above), #000 20px, #000 calc(100% - 20px), var(--below)) left / calc(100% - 10px) 100% no-repeat, linear-gradient(#000, #000) right / 10px 100% no-repeat;
+}
+.note textarea.more-above { --above: transparent; }
+.note textarea.more-below { --below: transparent; }
 .note .tool { opacity: 0; transition: opacity 140ms ease; }
 .note:hover .tool, .note:focus-within .tool { opacity: 1; }
 .note .close { position: absolute; top: 4px; right: 4px; width: 28px; min-height: 28px; padding: 0; border-radius: 50%; font-size: 16px; color: var(--soft); }
