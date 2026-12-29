@@ -183,7 +183,9 @@ body.researching #timerPill { display: none; }
 .note .swatches button { width: 24px; min-height: 24px; padding: 0; border-radius: var(--round-full); display: flex; align-items: center; justify-content: center; }
 .note .swatches span { width: 14px; height: 14px; border-radius: var(--round-full); border: 1px solid var(--soft); }
 .note .swatches [aria-pressed="true"] span { border: 2px solid var(--ink); }
-.note-gone { position: absolute; left: 20px; bottom: 76px; display: flex; align-items: center; gap: 8px; color: var(--soft); z-index: 3; }
+/* a small card like the other messages, centred on the page, so it reads over writing or the typewriter */
+.note-gone { position: absolute; left: calc((100% - var(--pane)) / 2); bottom: 84px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 16px; border: 1px solid var(--line); border-radius: var(--round-card); background: var(--card); box-shadow: 0 8px 30px rgba(0,0,0,0.18); white-space: nowrap; z-index: 3; }
+.note-gone button { min-height: 32px; padding: 0 12px; }
 
 /* ------------------------------------------------ research pane */
 .research { position: fixed; top: 0; right: 0; bottom: 0; width: min(400px, 45vw); border-left: 1px solid var(--line); background: var(--card); display: flex; flex-direction: column; transition: transform var(--slide), display 240ms allow-discrete; }
