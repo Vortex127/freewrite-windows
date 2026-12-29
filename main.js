@@ -161,6 +161,7 @@ function listEntries() {
       entryType: videoAbs ? "video" : "text",
       videoPath: videoAbs,
       content,
+      edited: fs.statSync(path.join(documentsDir, file)).mtimeMs, // every save rewrites the file
       ...readMeta(entryBase),
     });
   }

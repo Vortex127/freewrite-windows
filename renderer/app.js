@@ -52,6 +52,20 @@ function shortWhen(p) {
   if (d.toDateString() === y.toDateString()) return "Yesterday";
   return d.getFullYear() === new Date().getFullYear() ? longDate(d) : `${longDate(d)} ${d.getFullYear()}`;
 }
+// "Today, 9:05 AM": the page's day, with the time it was last changed (at first, when it was made).
+// Changed on a later day, that day is named too, so the time isn't read as belonging to the first.
+function whenEdited(p) {
+  const made = tsToDate(p.ts);
+  const edited = new Date(Math.max(made, p.edited || 0));
+  const time = edited.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  if (edited.toDateString() === made.toDateString()) return `${shortWhen(p)}, ${time}`;
+  const now = new Date();
+  const day =
+    edited.toDateString() === now.toDateString()
+      ? "today"
+      : edited.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(edited.getFullYear() !== now.getFullYear() && { year: "numeric" }) });
+  return `${shortWhen(p)} · edited ${day}, ${time}`;
+}
 const hasSomething = (p) => p.entryType === "video" || p.content.trim() || p.title || p.tags.length || p.notes.length;
 
 function el(tag, props = {}, ...children) {
@@ -81,6 +95,7 @@ async function save(page = current) {
   if (browsing) listSoon();
   const content = page.entryType === "video" ? "Video Entry" : page.content ? "\n\n" + page.content : "";
   const res = await api.saveEntry(page.id, content, { title: page.title, tags: page.tags, notes: page.notes });
+  if (res.ok) page.edited = Date.now();
   if (page === current) $("saved").textContent = res.ok ? "Saved" : "Not saved";
   if (!res.ok) toast("Couldn't save: " + res.error);
 }
@@ -673,9 +688,6 @@ function renderPages() {
       return b;
     })
   );
-  const day = (p) => p.ts.slice(0, 10);
-  const alone = (p) => kept.filter((other) => day(other) === day(p)).length < 2;
-  const timeOf = (p) => tsToDate(p.ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const q = $("search").value.toLowerCase();
   const shown = kept.filter((p) => (!tagFilter || p.tags.includes(tagFilter)) && searchText(p).toLowerCase().includes(q));
   $("pageList").replaceChildren(
@@ -684,7 +696,7 @@ function renderPages() {
       const open = el(
         "button",
         { className: "open", onclick: () => pickPage(p) },
-        el("span", { className: "sub", textContent: shortWhen(p) + (alone(p) ? "" : ", " + timeOf(p)) + (tags ? " · " + tags : "") }),
+        el("span", { className: "sub", textContent: whenEdited(p) + (tags ? " · " + tags : "") }),
         el("span", { className: "title", textContent: titleOf(p) })
       );
       if (p === current) open.setAttribute("aria-current", "page");
@@ -1046,6 +1058,7 @@ async function loadPages() {
     notes: e.notes,
     entryType: e.entryType,
     videoPath: e.videoPath,
+    edited: e.edited,
   }));
 }
 
